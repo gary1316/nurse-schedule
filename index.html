@@ -565,6 +565,8 @@ input[type="date"], input[type="time"] {
   margin: 0;
 }
 .clear-shift-link:active { color: var(--danger); }
+.delete-student-wrap { text-align: center; margin-top: 16px; padding-top: 8px; }
+.delete-student-wrap .clear-shift-link { color: var(--text-muted); }
 .summary-preview-wrap {
   background: var(--input-bg);
   border: 1px solid var(--border);
@@ -981,41 +983,20 @@ input[type="date"], input[type="time"] {
     <input type="text" id="sWard" placeholder="例如：A8、ICU、8A">
     <label>實習結束日期</label>
     <input type="date" id="sEndDate">
-    <label>考試成績</label>
-    <div class="exam-grid">
-      <div class="exam-row">
-        <span>AOM</span>
-        <input type="text" id="sScoreAOM" placeholder="分數" inputmode="decimal">
-        <select id="sResultAOM">
-          <option value="">未評</option>
-          <option value="PASS">合格 PASS</option>
-          <option value="FAIL">不合格 FAIL</option>
-        </select>
-      </div>
-      <div class="exam-row">
-        <span>AT</span>
-        <input type="text" id="sScoreAT" placeholder="分數" inputmode="decimal">
-        <select id="sResultAT">
-          <option value="">未評</option>
-          <option value="PASS">合格 PASS</option>
-          <option value="FAIL">不合格 FAIL</option>
-        </select>
-      </div>
-      <div class="exam-row">
-        <span>HFPE</span>
-        <input type="text" id="sScoreHFPE" placeholder="分數" inputmode="decimal">
-        <select id="sResultHFPE">
-          <option value="">未評</option>
-          <option value="PASS">合格 PASS</option>
-          <option value="FAIL">不合格 FAIL</option>
-        </select>
-      </div>
-    </div>
+    <label for="sExamResult">考試成績</label>
+    <select id="sExamResult">
+      <option value="">未評</option>
+      <option value="PASS">合格</option>
+      <option value="FAIL">不合格</option>
+    </select>
     <label>備註</label>
     <textarea id="sNote" rows="2"></textarea>
     <button class="btn" onclick="saveStudent()">儲存</button>
     <button class="btn secondary" id="studentRosterBtn" style="display:none;" onclick="openRosterFromStudent()">前往填寫更表</button>
     <button class="btn secondary" id="studentSummaryBtn" style="display:none;" onclick="openStudentSummary(document.getElementById('studentId').value)">匯出實習總結</button>
+    <div class="delete-student-wrap" id="deleteStudentWrap" hidden>
+      <button type="button" class="clear-shift-link" id="deleteStudentBtn" onclick="confirmDeleteStudent()">刪除此學生…</button>
+    </div>
   </div>
 </div>
 
@@ -1124,7 +1105,7 @@ let data = { students: [], events: [], weekOffset: 0, activityTypes: null, theme
 let storageLoadError = false;
 
 const HK_TZ = 'Asia/Hong_Kong';
-const EXAM_KEYS = ['AOM', 'AT', 'HFPE'];
+const LEGACY_EXAM_KEYS = ['AOM', 'AT', 'HFPE'];
 const SHIFT_TYPES = [
   { id: 'A', label: 'A 更（早）', start: '07:00', end: '15:00', off: false },
   { id: 'P', label: 'P 更（午）', start: '14:00', end: '22:00', off: false },
@@ -1215,50 +1196,47 @@ function formatDayRange(start, end) {
   return start.toLocaleDateString('zh-HK', opt) + ' – ' + end.toLocaleDateString('zh-HK', opt);
 }
 
-function emptyExamScores() {
-  const o = {};
-  EXAM_KEYS.forEach(k => { o[k] = { score: '', result: '' }; });
-  return o;
+function migrateExamScoresToResult(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return '';
+  if (raw.result === 'PASS' || raw.result === 'FAIL') return raw.result;
+  let hasPass = false;
+  let hasFail = false;
+  LEGACY_EXAM_KEYS.forEach(k => {
+    const v = raw[k];
+    const result = v && typeof v === 'object' ? v.result : '';
+    if (result === 'FAIL') hasFail = true;
+    else if (result === 'PASS') hasPass = true;
+  });
+  if (hasFail) return 'FAIL';
+  if (hasPass) return 'PASS';
+  return '';
 }
 
-function normalizeExamScores(raw) {
-  const out = emptyExamScores();
-  if (!raw || typeof raw !== 'object') return out;
-  EXAM_KEYS.forEach(k => {
-    const v = raw[k];
-    if (v && typeof v === 'object') {
-      out[k] = {
-        score: v.score == null ? '' : String(v.score),
-        result: (v.result === 'PASS' || v.result === 'FAIL') ? v.result : ''
-      };
-    } else if (v != null && v !== '') {
-      out[k] = { score: String(v), result: '' };
-    }
-  });
-  return out;
+function normalizeExamResult(s) {
+  if (!s || typeof s !== 'object') return '';
+  if (s.examResult === 'PASS' || s.examResult === 'FAIL' || s.examResult === '') return s.examResult;
+  return migrateExamScoresToResult(s.examScores);
 }
 
 function normalizeStudent(s) {
   if (!s || typeof s !== 'object') return s;
   s.ward = s.ward || '';
   s.studentNo = s.studentNo || '';
-  s.examScores = normalizeExamScores(s.examScores);
+  if (s.examResult === 'PASS' || s.examResult === 'FAIL' || s.examResult === '') {
+    /* already migrated or newly saved */
+  } else {
+    s.examResult = migrateExamScoresToResult(s.examScores);
+  }
+  delete s.examScores;
   if (!s.shifts || typeof s.shifts !== 'object' || Array.isArray(s.shifts)) s.shifts = {};
   return s;
 }
 
 function examSummary(s) {
-  const sc = normalizeExamScores(s && s.examScores);
-  const parts = [];
-  EXAM_KEYS.forEach(k => {
-    if (!sc[k].score && !sc[k].result) return;
-    let t = k;
-    if (sc[k].score) t += ' ' + sc[k].score;
-    if (sc[k].result === 'PASS') t += ' 合格';
-    if (sc[k].result === 'FAIL') t += ' 不合格';
-    parts.push(t);
-  });
-  return parts.join(' · ');
+  const r = s && (s.examResult === 'PASS' || s.examResult === 'FAIL') ? s.examResult : '';
+  if (r === 'PASS') return '合格';
+  if (r === 'FAIL') return '不合格';
+  return '';
 }
 
 function formatShift(shift) {
@@ -1689,7 +1667,7 @@ function openStudentModal(id) {
     document.getElementById('sWard').value = s.ward || '';
     document.getElementById('sEndDate').value = s.endDate || '';
     document.getElementById('sNote').value = s.note || '';
-    fillExamFields(s.examScores);
+    fillExamResult(s.examResult);
     if (rosterBtn) rosterBtn.style.display = 'block';
     const sumBtn = document.getElementById('studentSummaryBtn');
     if (sumBtn) sumBtn.style.display = 'block';
@@ -1701,25 +1679,60 @@ function openStudentModal(id) {
     document.getElementById('sWard').value = '';
     document.getElementById('sEndDate').value = '';
     document.getElementById('sNote').value = '';
-    fillExamFields(null);
+    fillExamResult('');
     if (rosterBtn) rosterBtn.style.display = 'none';
     const sumBtn = document.getElementById('studentSummaryBtn');
     if (sumBtn) sumBtn.style.display = 'none';
   }
+  const delWrap = document.getElementById('deleteStudentWrap');
+  if (delWrap) delWrap.hidden = !(id && data.students.some(x => String(x.id) === String(id)));
   document.getElementById('studentModal').classList.add('show');
 }
 function editStudent(id) { openStudentModal(id); }
 
+function fillExamResult(result) {
+  const el = document.getElementById('sExamResult');
+  if (!el) return;
+  el.value = (result === 'PASS' || result === 'FAIL') ? result : '';
+}
+
+function studentEventCount(id) {
+  return (data.events || []).filter(e => String(e.studentId) === String(id)).length;
+}
+
+function studentShiftDayCount(s) {
+  if (!s || !s.shifts || typeof s.shifts !== 'object') return 0;
+  return Object.keys(s.shifts).filter(d => s.shifts[d]).length;
+}
+
+function confirmDeleteStudent() {
+  const id = document.getElementById('studentId').value;
+  if (!id) return;
+  const s = data.students.find(x => String(x.id) === String(id));
+  if (!s) return;
+  const shiftCount = studentShiftDayCount(s);
+  const eventCount = studentEventCount(id);
+  const who = s.name || '此學生';
+  const msg = '確定刪除「' + who + '」？此操作不能復原。\n\n亦會一併刪除：\n· 此學生的更表（' + shiftCount + ' 日）\n· 時間表中與此學生有關的項目（' + eventCount + ' 項）';
+  if (!confirm(msg)) return;
+  deleteStudent(id);
+}
+
+function deleteStudent(id) {
+  if (!id) return;
+  data.students = data.students.filter(s => String(s.id) !== String(id));
+  data.events = (data.events || []).filter(e => String(e.studentId) !== String(id));
+  save();
+  closeModal('studentModal');
+  renderStudents();
+  if (typeof renderRoster === 'function') renderRoster();
+  if (typeof renderSchedule === 'function') renderSchedule();
+}
+
 function saveStudent() {
   const id = document.getElementById('studentId').value || Date.now().toString();
   const existing = data.students.find(s => s.id === id) || {};
-  const examScores = emptyExamScores();
-  EXAM_KEYS.forEach(k => {
-    examScores[k] = {
-      score: document.getElementById('sScore' + k).value.trim(),
-      result: document.getElementById('sResult' + k).value
-    };
-  });
+  const examVal = document.getElementById('sExamResult').value;
   const student = Object.assign({}, existing, {
     id,
     name: document.getElementById('sName').value.trim(),
@@ -1729,9 +1742,10 @@ function saveStudent() {
     ward: document.getElementById('sWard').value.trim(),
     endDate: document.getElementById('sEndDate').value,
     note: document.getElementById('sNote').value.trim(),
-    examScores,
+    examResult: (examVal === 'PASS' || examVal === 'FAIL') ? examVal : '',
     shifts: existing.shifts && typeof existing.shifts === 'object' ? existing.shifts : {}
   });
+  delete student.examScores;
   if (!student.name) return alert('請輸入姓名');
   const idx = data.students.findIndex(s => s.id === id);
   if (idx >= 0) data.students[idx] = student;
@@ -3112,15 +3126,6 @@ function openStudentRoster(id) {
   switchTab('roster');
 }
 
-function fillExamFields(scores) {
-  const sc = normalizeExamScores(scores);
-  EXAM_KEYS.forEach(k => {
-    document.getElementById('sScore' + k).value = sc[k].score;
-    document.getElementById('sResult' + k).value = sc[k].result;
-  });
-}
-
-
 const HOSPITAL_LABELS = {
   QMH: '瑪麗醫院 QMH',
   TWH: '東華醫院 TWH',
@@ -3182,7 +3187,7 @@ function collectStudentSummary(s) {
     shiftDays: shiftDates.length,
     offDays,
     dutyDays,
-    exams: normalizeExamScores(s.examScores),
+    examResult: (s.examResult === 'PASS' || s.examResult === 'FAIL') ? s.examResult : '',
     finished: isInternshipFinished(s)
   };
 }
@@ -3300,10 +3305,8 @@ function drawStudentSummaryCanvas(summary) {
   }
   if (s.note) infoRows.push(['備註', s.note]);
 
-  const examRows = EXAM_KEYS.map(k => {
-    const ex = summary.exams[k];
-    return { key: k, score: ex.score || '', result: examResultLabel(ex.result), raw: ex.result };
-  });
+  const examResult = summary.examResult === 'PASS' || summary.examResult === 'FAIL' ? summary.examResult : '';
+  const examRows = [{ key: '考試成績', score: '', result: examResultLabel(examResult), raw: examResult }];
 
   const visitLines = summary.countList.map(c => c.label + '  ×  ' + c.count);
   const maxVisitList = 12;
@@ -3460,8 +3463,7 @@ function drawStudentSummaryCanvas(summary) {
         c.fill();
         c.fillStyle = colors.text;
         c.font = canvasFont('700', 26);
-        c.fillText(ex.key, pad + 48, iy + 16);
-        const resultText = (ex.score ? ex.score + ' 　' : '') + ex.result;
+        c.fillText(ex.result, pad + 48, iy + 16);
         const pillText = ex.result;
         c.font = canvasFont('700', 22);
         const tw = c.measureText(pillText).width + 32;
@@ -3475,15 +3477,6 @@ function drawStudentSummaryCanvas(summary) {
         c.fill();
         c.fillStyle = pillFg;
         c.fillText(pillText, pad + inner - 28 - tw + 8, iy + 19);
-        if (ex.score) {
-          c.fillStyle = colors.text;
-          c.font = canvasFont('500', 26);
-          c.fillText(ex.score + ' 分', pad + 200, iy + 16);
-        } else if (ex.raw !== 'PASS' && ex.raw !== 'FAIL') {
-          c.fillStyle = colors.muted;
-          c.font = canvasFont('500', 24);
-          c.fillText('尚未評分', pad + 200, iy + 17);
-        }
       }
       iy += 72;
     });

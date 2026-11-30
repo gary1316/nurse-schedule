@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v15-storage-safe';
+const CACHE = 'nurse-schedule-v16-exam-delete';
 const ASSETS = [
   './',
   './index.html',

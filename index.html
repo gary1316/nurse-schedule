@@ -824,6 +824,9 @@ input[type="date"], input[type="time"] {
     <h3>本學期學生</h3>
     <div id="student-list"></div>
     <button class="btn" onclick="openStudentModal()">+ 新增學生</button>
+    <div class="delete-student-wrap" id="deleteAllStudentsWrap" hidden>
+      <button type="button" class="clear-shift-link" id="deleteAllStudentsBtn" onclick="confirmDeleteAllStudents()">全部刪除學生…</button>
+    </div>
   </div>
 </div>
 
@@ -1626,8 +1629,14 @@ function switchTab(tab) {
   if (tab === 'settings') { renderActivityTypes(); renderThemePicker(); renderWeeklyRuleCheckToggle(); renderShiftDefaultsEditor(); applySettingsSectionState(); }
 }
 
+function updateDeleteAllStudentsButton() {
+  const wrap = document.getElementById('deleteAllStudentsWrap');
+  if (wrap) wrap.hidden = !((data.students || []).length);
+}
+
 function renderStudents() {
   const list = document.getElementById('student-list');
+  updateDeleteAllStudentsButton();
   if (data.students.length === 0) {
     list.innerHTML = '<div class="empty">尚未新增學生</div>';
     return;
@@ -1722,6 +1731,31 @@ function deleteStudent(id) {
   if (!id) return;
   data.students = data.students.filter(s => String(s.id) !== String(id));
   data.events = (data.events || []).filter(e => String(e.studentId) !== String(id));
+  save();
+  closeModal('studentModal');
+  renderStudents();
+  if (typeof renderRoster === 'function') renderRoster();
+  if (typeof renderSchedule === 'function') renderSchedule();
+}
+
+function isStudentLinkedEvent(e) {
+  return !!(e && e.studentId != null && String(e.studentId) !== '');
+}
+
+function confirmDeleteAllStudents() {
+  const students = data.students || [];
+  if (!students.length) return;
+  const studentCount = students.length;
+  const shiftCount = students.reduce((n, s) => n + studentShiftDayCount(s), 0);
+  const eventCount = (data.events || []).filter(isStudentLinkedEvent).length;
+  const msg = '確定刪除全部學生？此操作不能復原。\n\n亦會一併刪除：\n· ' + studentCount + ' 位學生\n· 這些學生的更表（' + shiftCount + ' 日）\n· 時間表中與這些學生有關的項目（' + eventCount + ' 項）\n\n主題、設定，以及沒有指定學生的時間表項目會保留。';
+  if (!confirm(msg)) return;
+  deleteAllStudents();
+}
+
+function deleteAllStudents() {
+  data.students = [];
+  data.events = (data.events || []).filter(e => !isStudentLinkedEvent(e));
   save();
   closeModal('studentModal');
   renderStudents();

@@ -878,8 +878,9 @@ input[type="date"], input[type="time"] {
       <span class="settings-chevron" aria-hidden="true"></span>
     </button>
     <div class="settings-body" id="settings-body-data">
-    <p class="hint">所有資料只存在這部手機（完全離線）。</p>
-    <button class="btn secondary" onclick="exportData()">匯出備份</button>
+    <p class="hint">所有資料只存在這部手機（完全離線），關閉後應仍會保留。請定期按「匯出備份」，把檔案存到「檔案」或雲端。請勿使用無痕／私密模式，也請勿刪除主畫面圖示，否則資料可能會消失。</p>
+    <p class="hint" id="storage-status"></p>
+    <button class="btn" onclick="exportData()">匯出備份</button>
     <button class="btn secondary" onclick="document.getElementById('importFile').click()">匯入備份</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
     </div>
@@ -1118,7 +1119,9 @@ input[type="date"], input[type="time"] {
 
 <script>
 const STORAGE_KEY = 'nurse_teacher_v1';
+const STORAGE_BACKUP_KEY = 'nurse_teacher_v1_backup';
 let data = { students: [], events: [], weekOffset: 0, activityTypes: null, theme: 'pink', rosterSpan: 1, weeklyRuleMinTwice: true, weeklyRuleOncePerDay: true };
+let storageLoadError = false;
 
 const HK_TZ = 'Asia/Hong_Kong';
 const EXAM_KEYS = ['AOM', 'AT', 'HFPE'];
@@ -1468,14 +1471,35 @@ const DEFAULT_ACTIVITY_TYPES = [
   { id: 'office', label: 'Office 入 Data', type: 'office', sub: '', duration: 45, priority: 4, color: '#6d4c41' }
 ];
 
-function load() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (raw) {
-    try { data = JSON.parse(raw); } catch (e) { /* keep defaults */ }
+function isDataRecord(obj) {
+  return !!obj && typeof obj === 'object' && !Array.isArray(obj);
+}
+
+function hasUserData(obj) {
+  if (!isDataRecord(obj)) return false;
+  const ns = Array.isArray(obj.students) ? obj.students.length : 0;
+  const ne = Array.isArray(obj.events) ? obj.events.length : 0;
+  return ns > 0 || ne > 0;
+}
+
+function readStoredRecord(key) {
+  let raw;
+  try { raw = localStorage.getItem(key); }
+  catch (e) { return { ok: false, empty: true, blocked: true, raw: null, parsed: null }; }
+  if (raw == null || raw === '') return { ok: false, empty: true, blocked: false, raw: null, parsed: null };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!isDataRecord(parsed)) return { ok: false, empty: false, blocked: false, raw, parsed: null };
+    return { ok: true, empty: false, blocked: false, raw, parsed };
+  } catch (e) {
+    return { ok: false, empty: false, blocked: false, raw, parsed: null };
   }
-  if (!data.students) data.students = [];
+}
+
+function migrateLoadedData() {
+  if (!Array.isArray(data.students)) data.students = [];
   data.students = data.students.map(normalizeStudent);
-  if (!data.events) data.events = [];
+  if (!Array.isArray(data.events)) data.events = [];
   if (!data.activityTypes || !Array.isArray(data.activityTypes)) {
     data.activityTypes = JSON.parse(JSON.stringify(DEFAULT_ACTIVITY_TYPES));
   } else {
@@ -1498,8 +1522,73 @@ function load() {
   data.shiftDefaults = normalizeShiftDefaults(data.shiftDefaults);
   data.settingsOpen = normalizeSettingsOpen(data.settingsOpen);
   applyTheme(data.theme, false);
+  updateStorageStatus();
 }
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+function load() {
+  storageLoadError = false;
+  const primary = readStoredRecord(STORAGE_KEY);
+  const backup = readStoredRecord(STORAGE_BACKUP_KEY);
+  if (primary.blocked && backup.blocked) {
+    storageLoadError = true;
+    migrateLoadedData();
+    return;
+  }
+  if (primary.ok) {
+    data = primary.parsed;
+  } else if (backup.ok) {
+    data = backup.parsed;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* keep using in-memory copy */ }
+  } else if (!primary.empty || !backup.empty) {
+    // Had unreadable data: keep in-memory defaults but never overwrite the stored copy.
+    storageLoadError = true;
+  }
+  migrateLoadedData();
+}
+
+function save() {
+  if (storageLoadError) {
+    alert('無法安全儲存：先前載入資料時發生問題，為免覆蓋你原本的資料，這次沒有寫入。請先到設定 → 資料管理匯出備份。');
+    updateStorageStatus();
+    return false;
+  }
+  try {
+    const json = JSON.stringify(data);
+    localStorage.setItem(STORAGE_KEY, json);
+    try {
+      if (hasUserData(data)) {
+        localStorage.setItem(STORAGE_BACKUP_KEY, json);
+      } else {
+        const backup = readStoredRecord(STORAGE_BACKUP_KEY);
+        if (!backup.ok || !hasUserData(backup.parsed)) localStorage.setItem(STORAGE_BACKUP_KEY, json);
+      }
+    } catch (e) { /* 主資料已寫入，備份失敗不阻擋 */ }
+    updateStorageStatus();
+    return true;
+  } catch (e) {
+    alert('無法儲存資料。如果正在使用無痕／私密瀏覽，關閉後資料會消失，請改用一般模式，並到設定 → 資料管理匯出備份。\n（' + (e.message || e) + '）');
+    updateStorageStatus();
+    return false;
+  }
+}
+
+function updateStorageStatus() {
+  const el = document.getElementById('storage-status');
+  if (!el) return;
+  if (storageLoadError) {
+    el.textContent = '載入資料時發生問題，尚未覆寫原有資料。請先嘗試匯出備份。';
+    return;
+  }
+  const ns = Array.isArray(data.students) ? data.students.length : 0;
+  const ne = Array.isArray(data.events) ? data.events.length : 0;
+  el.textContent = '目前已儲存：' + ns + ' 位學生、' + ne + ' 項時間表。';
+}
+
+function requestPersistentStorage() {
+  if (navigator.storage && typeof navigator.storage.persist === 'function') {
+    navigator.storage.persist().catch(function() {});
+  }
+}
 
 const SETTINGS_SECTION_IDS = ['data', 'theme', 'weeklyRules', 'shiftDefaults', 'activityTypes', 'workHours'];
 
@@ -3594,20 +3683,39 @@ async function canvasToPdfBlob(canvas) {
 
 
 function exportData() {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `nurse_schedule_backup_${todayStr()}.json`;
-  a.click();
+  let json = null;
+  if (storageLoadError) {
+    const primary = readStoredRecord(STORAGE_KEY);
+    const backup = readStoredRecord(STORAGE_BACKUP_KEY);
+    json = primary.raw || backup.raw || null;
+  }
+  if (json == null) json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const filename = 'nurse_schedule_backup_' + todayStr() + '.json';
+  shareOrDownload(blob, filename).catch(err => {
+    alert('無法匯出備份：' + (err && err.message ? err.message : err));
+  });
 }
 
 function importData(e) {
   const file = e.target.files[0];
+  e.target.value = '';
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      data = JSON.parse(reader.result);
+      const parsed = JSON.parse(reader.result);
+      if (!isDataRecord(parsed)) return alert('檔案格式錯誤：請使用本工具「匯出備份」產生的 JSON 檔。');
+      const incS = Array.isArray(parsed.students) ? parsed.students.length : 0;
+      const incE = Array.isArray(parsed.events) ? parsed.events.length : 0;
+      const curS = Array.isArray(data.students) ? data.students.length : 0;
+      const curE = Array.isArray(data.events) ? data.events.length : 0;
+      if (hasUserData(data) || storageLoadError) {
+        const msg = '匯入會取代這部手機上現有的資料（目前 ' + curS + ' 位學生、' + curE + ' 項時間表）。\n備份檔有 ' + incS + ' 位學生、' + incE + ' 項時間表。\n確定匯入？';
+        if (!confirm(msg)) return;
+      }
+      storageLoadError = false;
+      data = parsed;
       save();
       alert('匯入成功');
       location.reload();
@@ -3629,6 +3737,7 @@ window.onerror = function(msg, url, line, col, error) {
 // 初始化
 try {
   load();
+  requestPersistentStorage();
   renderStudents();
   renderActivityTypes();
   renderThemePicker();

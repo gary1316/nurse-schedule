@@ -687,6 +687,36 @@ input[type="date"], input[type="time"] {
   color: var(--primary-dark);
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
+.choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.choice-btn {
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 12px 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  margin: 0;
+  min-height: 48px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  -webkit-tap-highlight-color: transparent;
+}
+.choice-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.choice-btn:active { transform: scale(0.98); opacity: 0.92; }
 .roster-toolbar {
   display: flex;
   justify-content: space-between;
@@ -976,22 +1006,24 @@ input[type="date"], input[type="time"] {
     <input type="text" id="sStudentNo" placeholder="例如：20240001" autocomplete="off">
     <label>班別</label>
     <input type="text" id="sClass" placeholder="例如：NUR2024A">
-    <label>醫院</label>
-    <select id="sHospital">
-      <option value="QMH">瑪麗醫院 QMH</option>
-      <option value="TWH">東華醫院 TWH</option>
-      <option value="GH">葛量洪醫院 GH</option>
-    </select>
+    <label id="sHospitalLabel">醫院</label>
+    <input type="hidden" id="sHospital" value="QMH">
+    <div class="choice-grid" id="sHospitalChoices" role="radiogroup" aria-labelledby="sHospitalLabel">
+      <button type="button" class="choice-btn" data-value="QMH" onclick="setStudentHospital('QMH')" aria-pressed="false">瑪麗醫院 QMH</button>
+      <button type="button" class="choice-btn" data-value="TWH" onclick="setStudentHospital('TWH')" aria-pressed="false">東華醫院 TWH</button>
+      <button type="button" class="choice-btn" data-value="GH" onclick="setStudentHospital('GH')" aria-pressed="false">葛量洪醫院 GH</button>
+    </div>
     <label>病房</label>
     <input type="text" id="sWard" placeholder="例如：A8、ICU、8A">
     <label>實習結束日期</label>
     <input type="date" id="sEndDate">
-    <label for="sExamResult">考試成績</label>
-    <select id="sExamResult">
-      <option value="">未評</option>
-      <option value="PASS">合格</option>
-      <option value="FAIL">不合格</option>
-    </select>
+    <label id="sExamResultLabel">考試成績</label>
+    <input type="hidden" id="sExamResult" value="">
+    <div class="choice-grid" id="sExamResultChoices" role="radiogroup" aria-labelledby="sExamResultLabel">
+      <button type="button" class="choice-btn" data-value="" onclick="setStudentExamResult('')" aria-pressed="false">未評</button>
+      <button type="button" class="choice-btn" data-value="PASS" onclick="setStudentExamResult('PASS')" aria-pressed="false">合格</button>
+      <button type="button" class="choice-btn" data-value="FAIL" onclick="setStudentExamResult('FAIL')" aria-pressed="false">不合格</button>
+    </div>
     <label>備註</label>
     <textarea id="sNote" rows="2"></textarea>
     <button class="btn" onclick="saveStudent()">儲存</button>
@@ -1672,7 +1704,7 @@ function openStudentModal(id) {
     document.getElementById('sName').value = s.name;
     document.getElementById('sStudentNo').value = s.studentNo || '';
     document.getElementById('sClass').value = s.class || '';
-    document.getElementById('sHospital').value = s.hospital;
+    setStudentHospital(s.hospital || '');
     document.getElementById('sWard').value = s.ward || '';
     document.getElementById('sEndDate').value = s.endDate || '';
     document.getElementById('sNote').value = s.note || '';
@@ -1684,7 +1716,7 @@ function openStudentModal(id) {
     document.getElementById('sName').value = '';
     document.getElementById('sStudentNo').value = '';
     document.getElementById('sClass').value = '';
-    document.getElementById('sHospital').value = 'QMH';
+    setStudentHospital('QMH');
     document.getElementById('sWard').value = '';
     document.getElementById('sEndDate').value = '';
     document.getElementById('sNote').value = '';
@@ -1699,10 +1731,32 @@ function openStudentModal(id) {
 }
 function editStudent(id) { openStudentModal(id); }
 
-function fillExamResult(result) {
+function updateChoiceGroup(groupId, value) {
+  const group = document.getElementById(groupId);
+  if (!group) return;
+  const val = value == null ? '' : String(value);
+  group.querySelectorAll('.choice-btn').forEach(btn => {
+    const on = (btn.getAttribute('data-value') || '') === val;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function setStudentHospital(code) {
+  const el = document.getElementById('sHospital');
+  if (el) el.value = code || '';
+  updateChoiceGroup('sHospitalChoices', code || '');
+}
+
+function setStudentExamResult(result) {
+  const val = (result === 'PASS' || result === 'FAIL') ? result : '';
   const el = document.getElementById('sExamResult');
-  if (!el) return;
-  el.value = (result === 'PASS' || result === 'FAIL') ? result : '';
+  if (el) el.value = val;
+  updateChoiceGroup('sExamResultChoices', val);
+}
+
+function fillExamResult(result) {
+  setStudentExamResult(result);
 }
 
 function studentEventCount(id) {

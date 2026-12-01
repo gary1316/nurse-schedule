@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v20-summary-hospital-style';
+const CACHE = 'nurse-schedule-v21-student-ui-polish';
 const ASSETS = [
   './',
   './index.html',

@@ -340,6 +340,18 @@ input[type="date"], input[type="time"] {
   -webkit-appearance: none;
   appearance: none;
 }
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.form-col { min-width: 0; }
+.form-col input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
 .student-item, .event-item {
   display: flex;
   justify-content: space-between;
@@ -1002,10 +1014,16 @@ input[type="date"], input[type="time"] {
     <input type="hidden" id="studentId">
     <label>姓名</label>
     <input type="text" id="sName" placeholder="學生姓名">
-    <label>學號</label>
-    <input type="text" id="sStudentNo" placeholder="例如：20240001" autocomplete="off">
-    <label>班別</label>
-    <input type="text" id="sClass" placeholder="例如：NUR2024A">
+    <div class="form-row">
+      <div class="form-col">
+        <label for="sStudentNo">學號</label>
+        <input type="text" id="sStudentNo" placeholder="例如：20240001" autocomplete="off">
+      </div>
+      <div class="form-col">
+        <label for="sClass">班別</label>
+        <input type="text" id="sClass" placeholder="例如：NUR2024A">
+      </div>
+    </div>
     <label id="sHospitalLabel">醫院</label>
     <input type="hidden" id="sHospital" value="QMH">
     <div class="choice-grid" id="sHospitalChoices" role="radiogroup" aria-labelledby="sHospitalLabel">
@@ -1013,10 +1031,16 @@ input[type="date"], input[type="time"] {
       <button type="button" class="choice-btn" data-value="TWH" onclick="setStudentHospital('TWH')" aria-pressed="false">東華醫院 TWH</button>
       <button type="button" class="choice-btn" data-value="GH" onclick="setStudentHospital('GH')" aria-pressed="false">葛量洪醫院 GH</button>
     </div>
-    <label>病房</label>
-    <input type="text" id="sWard" placeholder="例如：A8、ICU、8A">
-    <label>實習結束日期</label>
-    <input type="date" id="sEndDate">
+    <div class="form-row">
+      <div class="form-col">
+        <label for="sWard">病房</label>
+        <input type="text" id="sWard" placeholder="例如：A8、ICU、8A">
+      </div>
+      <div class="form-col">
+        <label for="sEndDate">實習結束日期</label>
+        <input type="date" id="sEndDate">
+      </div>
+    </div>
     <label id="sExamResultLabel">考試成績</label>
     <input type="hidden" id="sExamResult" value="">
     <div class="choice-grid" id="sExamResultChoices" role="radiogroup" aria-labelledby="sExamResultLabel">

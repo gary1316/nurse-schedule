@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v18-hospital-exam-toggles';
+const CACHE = 'nurse-schedule-v19-student-form-rows';
 const ASSETS = [
   './',
   './index.html',

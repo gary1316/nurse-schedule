@@ -3345,16 +3345,26 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawHeart(ctx, x, y, size, color) {
+function drawMedicalCross(ctx, x, y, size, color) {
+  const armW = Math.max(2, size * 0.38);
+  const armL = size;
+  const r = Math.min(armW * 0.42, armL * 0.35);
   ctx.save();
   ctx.fillStyle = color;
-  ctx.translate(x, y);
-  ctx.beginPath();
-  ctx.moveTo(0, size * 0.35);
-  ctx.bezierCurveTo(-size, -size * 0.3, -size * 0.45, -size * 0.95, 0, -size * 0.4);
-  ctx.bezierCurveTo(size * 0.45, -size * 0.95, size, -size * 0.3, 0, size * 0.35);
+  roundRectPath(ctx, x - armW / 2, y - armL, armW, armL * 2, r);
+  ctx.fill();
+  roundRectPath(ctx, x - armL, y - armW / 2, armL * 2, armW, r);
   ctx.fill();
   ctx.restore();
+}
+
+function drawCareBadge(ctx, x, y, size, fill, plusColor) {
+  ctx.save();
+  roundRectPath(ctx, x - size, y - size, size * 2, size * 2, size * 0.36);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.restore();
+  drawMedicalCross(ctx, x, y, size * 0.5, plusColor);
 }
 
 function drawSparkle(ctx, x, y, size, color) {
@@ -3480,8 +3490,8 @@ function drawStudentSummaryCanvas(summary) {
   ctx.fillStyle = rgba(colors.primary, 0.08);
   ctx.beginPath(); ctx.arc(W - 140, H - 160, 110, 0, Math.PI * 2); ctx.fill();
 
-  drawHeart(ctx, W - 88, 72, 22, rgba(colors.primary, 0.45));
-  drawHeart(ctx, 92, 150, 16, rgba(colors.primary, 0.35));
+  drawCareBadge(ctx, W - 88, 72, 20, rgba(colors.primary, 0.42), rgba(colors.primary, 0.95));
+  drawMedicalCross(ctx, 92, 150, 14, rgba(colors.primary, 0.32));
   drawSparkle(ctx, 180, 70, 12, rgba(colors.primary, 0.4));
   drawSparkle(ctx, W - 180, 130, 10, rgba(colors.primary, 0.35));
   drawSparkle(ctx, W - 70, H - 90, 11, rgba(colors.primary, 0.3));
@@ -3497,7 +3507,7 @@ function drawStudentSummaryCanvas(summary) {
   ctx.fillStyle = colors.primaryDark;
   ctx.font = canvasFont('700', 52);
   ctx.fillText('實習總結', pad, cy);
-  drawHeart(ctx, pad + ctx.measureText('實習總結').width + 36, cy + 28, 18, colors.primary);
+  drawCareBadge(ctx, pad + ctx.measureText('實習總結').width + 36, cy + 28, 16, colors.primary, '#fff');
   cy += 66;
 
   if (summary.finished) {
@@ -3646,8 +3656,9 @@ function drawStudentSummaryCanvas(summary) {
   ctx.fillStyle = colors.muted;
   ctx.font = canvasFont('500', 20);
   ctx.textAlign = 'center';
-  ctx.fillText('由護士老師排程工具匯出  ·  ' + prettyDate(todayStr()), W / 2, H - 58);
-  drawHeart(ctx, W / 2 - ctx.measureText('由護士老師排程工具匯出  ·  ' + prettyDate(todayStr())).width / 2 - 22, H - 48, 9, rgba(colors.primary, 0.5));
+  const footer = '由護士老師排程工具匯出  ·  ' + prettyDate(todayStr());
+  ctx.fillText(footer, W / 2, H - 58);
+  drawMedicalCross(ctx, W / 2 - ctx.measureText(footer).width / 2 - 20, H - 50, 7, rgba(colors.primary, 0.55));
   return canvas;
 }
 

@@ -619,6 +619,44 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .student-item .meta { flex: 1; min-width: 0; }
 .student-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 #student-list .student-actions { padding-top: 1px; }
+#student-list .student-item .meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.student-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  line-height: 1.3;
+}
+.student-title strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.student-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: baseline;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.student-meta-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.student-meta-value {
+  color: var(--text);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .badge-done {
   background: var(--primary);
   color: #fff;
@@ -1771,17 +1809,29 @@ function renderStudents() {
     return;
   }
   list.innerHTML = data.students.map(s => {
-    const exams = examSummary(s);
-    const ward = s.ward ? ' · 病房 ' + s.ward : '';
-    const studentNo = s.studentNo ? '學號 ' + s.studentNo : '';
-    const metaBits = [studentNo, s.class || '', ward.replace(/^ · /, '')].filter(Boolean);
     const finished = isInternshipFinished(s);
+    const metaRows = [];
+    const studentNo = (s.studentNo || '').trim();
+    const klass = (s.class || '').trim();
+    const ward = (s.ward || '').trim();
+    const endDate = (s.endDate || '').trim();
+    const exam = examSummary(s);
+    if (studentNo) metaRows.push(['學號', studentNo]);
+    if (klass) metaRows.push(['班別', klass]);
+    if (ward) metaRows.push(['病房', ward]);
+    if (endDate) metaRows.push(['結束', endDate]);
+    if (exam) metaRows.push(['考試', exam]);
+    const metaHtml = metaRows.map(function(row) {
+      return '<span class="student-meta-label">' + esc(row[0]) + '</span><span class="student-meta-value">' + esc(row[1]) + '</span>';
+    }).join('');
+    const hospital = (s.hospital || '').trim();
     return `
     <div class="student-item">
       <div class="meta">
-        <strong>${esc(s.name)}</strong> <span class="badge">${esc(s.hospital || '')}</span>${finished ? '<span class="badge badge-done">實習已完</span>' : ''}<br>
-        <small>${esc(metaBits.join(' · '))}${metaBits.length ? ' · ' : ''}結束：${esc(s.endDate || '未設定')}</small>
-        ${exams ? '<br><small>考試：' + esc(exams) + '</small>' : ''}
+        <div class="student-title">
+          <strong>${esc(s.name)}</strong>${hospital ? ' <span class="badge">' + esc(hospital) + '</span>' : ''}${finished ? '<span class="badge badge-done">實習已完</span>' : ''}
+        </div>
+        ${metaHtml ? '<div class="student-meta">' + metaHtml + '</div>' : ''}
       </div>
       <div class="student-actions">
         <button class="btn secondary" style="width:auto; padding:6px 12px; margin-top:0;" onclick="editStudent('${s.id}')">編輯</button>

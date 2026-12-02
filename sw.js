@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v22-student-card-meta';
+const CACHE = 'nurse-schedule-v23-shift-time-clip';
 const ASSETS = [
   './',
   './index.html',

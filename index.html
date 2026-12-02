@@ -346,14 +346,20 @@ input[type="date"], input[type="time"] {
   padding-top: 0;
   padding-bottom: 0;
   padding-left: 10px;
-  padding-right: 10px;
+  padding-right: 8px;
   line-height: normal;
-  overflow: hidden;
-  text-overflow: ellipsis;
   -webkit-appearance: none;
   appearance: none;
   display: flex;
   align-items: center;
+}
+input[type="date"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+input[type="time"] {
+  overflow: visible;
+  min-width: 0;
 }
 input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
@@ -368,7 +374,11 @@ input[type="date"]::-webkit-datetime-edit-year-field,
 input[type="date"]::-webkit-datetime-edit-month-field,
 input[type="date"]::-webkit-datetime-edit-day-field,
 input[type="time"]::-webkit-datetime-edit,
-input[type="time"]::-webkit-datetime-edit-fields-wrapper {
+input[type="time"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-hour-field,
+input[type="time"]::-webkit-datetime-edit-minute-field,
+input[type="time"]::-webkit-datetime-edit-ampm-field,
+input[type="time"]::-webkit-datetime-edit-text {
   padding: 0;
   margin: 0;
   line-height: normal;
@@ -714,20 +724,38 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 .exam-row > span { font-size: 0.88rem; color: var(--text); font-weight: 600; }
 .exam-row input, .exam-row select { margin: 0; }
-.shift-default-head, .shift-default-row {
+.shift-default-row {
   display: grid;
-  grid-template-columns: 88px 1fr 1fr;
-  gap: 8px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: start;
+  margin: 12px 0;
 }
-.shift-default-head {
+.shift-default-row:first-child { margin-top: 4px; }
+.shift-default-label {
+  grid-column: 1 / -1;
+  font-size: 0.88rem;
+  color: var(--text);
+  font-weight: 600;
+}
+.shift-default-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.shift-default-field > span {
   font-size: 0.78rem;
   color: var(--text-muted);
-  margin-bottom: 2px;
+  font-weight: 600;
+  line-height: 1.3;
 }
-.shift-default-row { margin: 6px 0; }
-.shift-default-row > span { font-size: 0.88rem; color: var(--text); font-weight: 600; }
-.shift-default-row input { margin: 0; }
+.shift-default-field input[type="time"] {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+}
 .shift-type-btn small {
   display: block;
   font-weight: 500;
@@ -2905,12 +2933,17 @@ function timedShiftTypes() {
 function renderShiftDefaultsEditor() {
   const el = document.getElementById('shift-defaults-editor');
   if (!el) return;
-  el.innerHTML = '<div class="shift-default-head"><span></span><span>開始</span><span>結束</span></div>' +
-    timedShiftTypes().map(t => `
+  el.innerHTML = timedShiftTypes().map(t => `
       <div class="shift-default-row">
-        <span>${esc(t.label)}</span>
-        <input type="time" id="shiftDefStart${t.id}" value="${esc(t.start)}" aria-label="${esc(t.label)}開始時間">
-        <input type="time" id="shiftDefEnd${t.id}" value="${esc(t.end)}" aria-label="${esc(t.label)}結束時間">
+        <span class="shift-default-label">${esc(t.label)}</span>
+        <label class="shift-default-field">
+          <span>開始</span>
+          <input type="time" id="shiftDefStart${t.id}" value="${esc(t.start)}" aria-label="${esc(t.label)}開始時間">
+        </label>
+        <label class="shift-default-field">
+          <span>結束</span>
+          <input type="time" id="shiftDefEnd${t.id}" value="${esc(t.end)}" aria-label="${esc(t.label)}結束時間">
+        </label>
       </div>`).join('');
 }
 

@@ -300,7 +300,122 @@ header h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.02em; }
   cursor: pointer;
 }
 .icon-btn:active { background: var(--primary-soft); }
-#undoBtn { font-size: 0.8rem; font-weight: 600; opacity: 0.4; }
+
+#undoBtn { font-size: 0.8rem; font-weight: 600; }
+#undoBtn[hidden] { display: none !important; }
+.week-title-block { flex: 1; min-width: 0; }
+.week-title-block h3 { margin: 0; }
+.week-rel { margin: 2px 0 0; font-size: 0.8rem; color: var(--text-muted); font-weight: 650; }
+.icon-btn.text-btn { font-size: 0.8rem; padding: 0 10px; min-width: auto; }
+.icon-btn[disabled], .icon-btn.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.week-extra { margin: 8px 0 4px; }
+.day-header.today {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.today-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.swipe-container .swipe-hint {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  opacity: 0.38;
+  pointer-events: none;
+  font-size: 1.15rem;
+  font-weight: 700;
+  z-index: 2;
+  line-height: 1;
+}
+.swipe-container.swiped .swipe-hint { opacity: 0; }
+.swipe-container .event-item .info { padding-right: 16px; }
+.picker-search { margin: 4px 0 6px; }
+.picker-grid {
+  grid-template-columns: 1fr 1fr;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px;
+  margin: 0 0 12px;
+}
+.picker-grid .choice-btn {
+  text-align: left;
+  font-size: 0.86rem;
+  padding: 10px 8px;
+  line-height: 1.35;
+}
+.picker-group-label {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 700;
+  margin: 6px 2px 0;
+}
+.end-time-hint { margin-top: 0; }
+.student-tools { margin: 8px 0 4px; }
+.student-tools input[type="search"] { margin-bottom: 8px; }
+.student-filter-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.student-filter-row .span-toggle { margin: 0; flex: 1 1 160px; }
+.student-filter-row select {
+  width: auto;
+  flex: 1 1 140px;
+  margin: 0;
+  padding: 8px 10px;
+}
+.semester-field { margin: 4px 0 8px; }
+.reminder-banner, .first-open-tip {
+  border-radius: 16px;
+}
+.reminder-banner {
+  margin: 0 0 12px;
+}
+.reminder-actions { display: flex; gap: 8px; }
+.reminder-actions .btn { margin-top: 4px; }
+.archive-item {
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  border-radius: 14px;
+  padding: 12px;
+  margin: 8px 0;
+}
+.archive-item h4 { margin: 0 0 4px; font-size: 0.95rem; }
+.archive-actions { display: flex; flex-direction: column; gap: 0; }
+.rule-list .link-btn {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+  display: inline;
+  width: auto;
+  padding: 0;
+  vertical-align: baseline;
+  text-align: left;
+}
+.shift-student-card .student-title { margin-bottom: 4px; }
+.shift-student-card .student-meta { margin: 4px 0 8px; }
+.empty .empty-guide { display: block; margin-top: 6px; font-size: 0.88rem; }
+@media (max-width: 420px) {
+  .week-toolbar { align-items: flex-start; }
+  .week-nav { flex-wrap: wrap; justify-content: flex-end; }
+}
 .week-toolbar {
   display: flex;
   justify-content: space-between;
@@ -993,6 +1108,14 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   <h1>護士老師排程工具</h1>
 </header>
 
+<div id="first-open-tip" class="container" hidden>
+  <div class="card first-open-tip">
+    <h3>使用小提示</h3>
+    <p class="hint">請把本工具加到主畫面，方便離線使用，資料也會較穩妥地保留。請用一般模式，不要用無痕／私密瀏覽，也請不要刪除主畫面圖示，否則資料可能會消失。建議定期到「設定」按「匯出備份」，把檔案存到「檔案」。</p>
+    <button type="button" class="btn" onclick="dismissFirstOpenTip()">知道了</button>
+  </div>
+</div>
+
 <div class="tabs">
   <div class="tab active" data-tab="students" onclick="switchTab('students')">學生</div>
   <div class="tab" data-tab="schedule" onclick="switchTab('schedule')">時間表</div>
@@ -1003,8 +1126,36 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 <div id="view-students" class="container">
   <div class="card">
     <h3>本學期學生</h3>
+    <div class="semester-field">
+      <label for="semesterLabelInput">學期名稱</label>
+      <input type="text" id="semesterLabelInput" placeholder="例如：2026 上學期" autocomplete="off" onchange="saveSemesterLabel()" onblur="saveSemesterLabel()">
+    </div>
+    <div id="backup-reminder" class="rule-panel warn reminder-banner" hidden>
+      <p class="hint" id="backup-reminder-text" style="margin-top:0;"></p>
+      <div class="reminder-actions">
+        <button type="button" class="btn" onclick="exportData()">匯出備份</button>
+        <button type="button" class="btn secondary" onclick="snoozeBackupReminder()">稍後再說</button>
+      </div>
+    </div>
+    <div class="student-tools">
+      <input type="search" id="studentSearch" placeholder="搜尋姓名、學號、醫院、病房…" oninput="onStudentSearch()" autocomplete="off">
+      <div class="student-filter-row">
+        <div class="span-toggle" role="group" aria-label="篩選學生">
+          <button type="button" id="filterAllBtn" class="active" onclick="setStudentFilter('all')">全部</button>
+          <button type="button" id="filterDoneBtn" onclick="setStudentFilter('finished')">實習已完</button>
+        </div>
+        <select id="studentSort" onchange="onStudentSortChange()" aria-label="排序學生">
+          <option value="added">加入順序</option>
+          <option value="name">按姓名</option>
+          <option value="hospital">按醫院</option>
+          <option value="endDate">按結束日期</option>
+        </select>
+      </div>
+    </div>
     <div id="student-list"></div>
     <button class="btn" onclick="openStudentModal()">+ 新增學生</button>
+    <button type="button" class="btn secondary" id="exportFinishedBtn" hidden onclick="exportFinishedSummaries()">匯出實習已完總結…</button>
+    <button type="button" class="btn secondary" id="archiveSemesterBtn" hidden onclick="confirmArchiveSemester()">封存本學期／開始新學期…</button>
     <div class="delete-student-wrap" id="deleteAllStudentsWrap" hidden>
       <button type="button" class="clear-shift-link" id="deleteAllStudentsBtn" onclick="confirmDeleteAllStudents()">全部刪除學生…</button>
     </div>
@@ -1014,13 +1165,18 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 <div id="view-schedule" class="container" style="display:none;">
   <div class="card">
     <div class="week-toolbar">
-      <h3 id="week-title">本週時間表</h3>
+      <div class="week-title-block">
+        <h3 id="week-title">本週時間表</h3>
+        <p class="week-rel" id="week-rel">本週</p>
+      </div>
       <div class="week-nav">
-        <button id="undoBtn" class="icon-btn" onclick="undo()">還原</button>
-        <button class="icon-btn" onclick="changeWeek(-1)" aria-label="上一週">‹</button>
-        <button class="icon-btn" onclick="changeWeek(1)" aria-label="下一週">›</button>
+        <button type="button" id="undoBtn" class="icon-btn text-btn" onclick="undo()" hidden>還原</button>
+        <button type="button" id="thisWeekBtn" class="icon-btn text-btn" onclick="goToThisWeek()">本週</button>
+        <button type="button" class="icon-btn" onclick="changeWeek(-1)" aria-label="上一週">‹</button>
+        <button type="button" class="icon-btn" onclick="changeWeek(1)" aria-label="下一週">›</button>
       </div>
     </div>
+    <button type="button" class="btn secondary week-extra" onclick="copyPrevWeekTimetable()">複製上一週時間表</button>
     <div id="schedule-list"></div>
   </div>
   <button class="fab" onclick="openEventModal()">+</button>
@@ -1069,6 +1225,11 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <button class="btn" onclick="exportData()">匯出備份</button>
     <button class="btn secondary" onclick="document.getElementById('importFile').click()">匯入備份</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    <div id="archives-wrap">
+      <h4 style="margin:16px 0 6px;font-size:0.95rem;">已封存學期</h4>
+      <p class="hint">封存後的學期會留在這裏，可隨時檢視或匯出，不會被新學期覆寫。</p>
+      <div id="archives-list"></div>
+    </div>
     </div>
   </div>
   <div class="card settings-card" data-settings-id="theme">
@@ -1140,7 +1301,10 @@ input[type="time"]::-webkit-calendar-picker-indicator {
       <span class="settings-chevron" aria-hidden="true"></span>
     </button>
     <div class="settings-body" id="settings-body-workHours">
-    <p>固定：08:15 – 17:00</p>
+    <p class="hint">用於計算空閒時段、檢查時間衝突，以及新增項目的預設開始時間。開始時間須早於結束時間。預設為 08:15–17:00。</p>
+    <div id="work-hours-editor"></div>
+    <button type="button" class="btn" onclick="saveWorkHours()">儲存工作時間</button>
+    <button type="button" class="btn secondary" onclick="restoreWorkHours()">恢復預設</button>
     </div>
   </div>
 </div>
@@ -1224,17 +1388,28 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <label>日期</label>
     <input type="date" id="eDate" onchange="updateDutyHint()">
     <label>學生（可選）</label>
-    <select id="eStudent" onchange="updateDutyHint()"><option value="">— 不指定 —</option></select>
+    <input type="hidden" id="eStudent" value="">
+    <input type="search" id="eStudentSearch" class="picker-search" placeholder="搜尋學生姓名、學號、醫院…" oninput="renderEventStudentPicker()" autocomplete="off">
+    <div id="eStudentPicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇學生"></div>
     <div id="dutyHint" class="duty-hint"></div>
     <label>活動項目</label>
-    <select id="eType" onchange="onActivityTypeChange()">
-      <option value="">— 選擇項目 —</option>
-    </select>
+    <input type="hidden" id="eType" value="">
+    <input type="search" id="eTypeSearch" class="picker-search" placeholder="搜尋活動項目…" oninput="renderEventTypePicker()" autocomplete="off">
+    <div id="eTypePicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇活動項目"></div>
     <div id="typeDetails"></div>
-    <label>開始時間</label>
-    <input type="time" id="eStart" value="08:30" onchange="updateDutyHint()" oninput="updateDutyHint()">
-    <label>時長（分鐘）</label>
-    <input type="number" id="eDuration" value="60" min="15" step="15" onchange="updateDutyHint()" oninput="updateDutyHint()">
+    <div class="form-row">
+      <div class="form-col">
+        <label for="eStart">開始時間</label>
+        <input type="time" id="eStart" value="08:15" onchange="onEventTimeFieldChange('start')" oninput="onEventTimeFieldChange('start')">
+      </div>
+      <div class="form-col">
+        <label for="eEnd">結束時間</label>
+        <input type="time" id="eEnd" value="09:15" onchange="onEventTimeFieldChange('end')" oninput="onEventTimeFieldChange('end')">
+      </div>
+    </div>
+    <label for="eDuration">時長（分鐘）</label>
+    <input type="number" id="eDuration" value="60" min="15" step="15" onchange="onEventTimeFieldChange('duration')" oninput="onEventTimeFieldChange('duration')">
+    <p class="hint end-time-hint" id="eEndHint">結束時間會隨開始與時長更新，亦可直接改結束時間。</p>
     <label>備註</label>
     <textarea id="eNote" rows="2"></textarea>
     <button class="btn" onclick="saveEvent()">儲存</button>
@@ -1293,6 +1468,17 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     </div>
     <button class="btn" onclick="exportSummaryPng()">儲存圖片</button>
     <button class="btn secondary" onclick="exportSummaryPdf()">儲存 PDF</button>
+  </div>
+</div>
+
+<!-- 封存學期檢視 Modal -->
+<div id="archiveModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal('archiveModal')">&times;</span>
+    <h2 id="archiveModalTitle">封存學期</h2>
+    <p class="hint" id="archiveModalHint"></p>
+    <div id="archiveModalBody"></div>
+    <button type="button" class="btn" id="archiveExportBtn" onclick="exportCurrentArchive()">匯出此學期</button>
   </div>
 </div>
 
@@ -1577,42 +1763,54 @@ function renderThemePicker() {
 
 
 function pushHistory() {
-  history.push(JSON.parse(JSON.stringify(data.events)));
+  pushHistorySnapshot(captureUndoState());
+}
+
+function pushHistorySnapshot(snapshot) {
+  if (!snapshot) snapshot = captureUndoState();
+  history.push(snapshot);
   if (history.length > 10) history.shift();
-  const btn = document.getElementById('undoBtn');
-  if (btn) btn.style.opacity = '1';
+  updateUndoButton();
 }
 
 function undo() {
   if (history.length === 0) return;
   const prev = history.pop();
-  const current = data.events;
+  const currentEvents = data.events;
+  const currentStudents = data.students;
+  let prevEvents;
+  let prevStudents;
+  if (prev && Array.isArray(prev.events)) {
+    prevEvents = prev.events;
+    prevStudents = Array.isArray(prev.students) ? prev.students : data.students;
+  } else if (Array.isArray(prev)) {
+    prevEvents = prev;
+    prevStudents = data.students;
+  } else {
+    updateUndoButton();
+    return;
+  }
 
-  // 找出差異
-  const added = prev.filter(p => !current.some(c => c.id === p.id));
-  const removed = current.filter(c => !prev.some(p => p.id === c.id));
-  const changed = prev.filter(p => {
-    const c = current.find(x => x.id === p.id);
+  const added = prevEvents.filter(p => !currentEvents.some(c => c.id === p.id));
+  const removed = currentEvents.filter(c => !prevEvents.some(p => p.id === c.id));
+  const changed = prevEvents.filter(p => {
+    const c = currentEvents.find(x => x.id === p.id);
     return c && (c.start !== p.start || c.date !== p.date || c.duration !== p.duration || c.typeLabel !== p.typeLabel);
   });
 
-  data.events = prev;
+  data.events = prevEvents;
+  data.students = prevStudents;
   save();
   renderSchedule();
+  if (typeof renderRoster === 'function') renderRoster();
+  updateUndoButton();
 
-  const btn = document.getElementById('undoBtn');
-  if (btn) btn.style.opacity = history.length > 0 ? '1' : '0.4';
-
-  // 高亮受影響的地方
   setTimeout(() => {
     if (added.length > 0) {
-      // 還原的是已刪除的項目 → 高亮該項目
       added.forEach(ev => highlightEvent(ev.id));
     } else if (removed.length > 0) {
-      // 還原的是剛新增的項目 → 高亮該日期
       removed.forEach(ev => highlightDate(ev.date));
     } else if (changed.length > 0) {
-      // 還原的是修改 → 高亮該項目
       changed.forEach(ev => highlightEvent(ev.id));
     }
   }, 50);
@@ -1647,6 +1845,208 @@ const DEFAULT_ACTIVITY_TYPES = [
   { id: 'office', label: 'Office 入 Data', type: 'office', sub: '', duration: 45, priority: 4, color: '#6d4c41' }
 ];
 
+let studentFilter = 'all';
+let studentSearchQuery = '';
+let reviewingArchiveId = '';
+let shiftHistoryPushed = false;
+
+function parseHm(t) {
+  const m = String(t || '').trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+function defaultWorkHours() {
+  return { start: '08:15', end: '17:00' };
+}
+
+function normalizeWorkHours(raw) {
+  const d = defaultWorkHours();
+  if (!raw || typeof raw !== 'object') return d;
+  const start = parseHm(raw.start) != null ? String(raw.start).slice(0, 5) : d.start;
+  const end = parseHm(raw.end) != null ? String(raw.end).slice(0, 5) : d.end;
+  const sm = parseHm(start);
+  const em = parseHm(end);
+  if (sm == null || em == null || sm >= em) return d;
+  return { start, end };
+}
+
+function workHours() {
+  return normalizeWorkHours(data.workHours);
+}
+
+function workStart() { return workHours().start; }
+function workEnd() { return workHours().end; }
+function workStartMin() { return parseHm(workStart()); }
+function workEndMin() { return parseHm(workEnd()); }
+function workHoursLabel() { return workStart() + '–' + workEnd(); }
+
+function normalizeArchive(a) {
+  if (!isDataRecord(a)) return null;
+  return {
+    id: String(a.id || Date.now()),
+    label: String(a.label || '未命名學期'),
+    archivedAt: String(a.archivedAt || ''),
+    students: Array.isArray(a.students) ? a.students.map(normalizeStudent) : [],
+    events: Array.isArray(a.events) ? a.events.slice() : []
+  };
+}
+
+function formatDateTimeHKT(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString('zh-HK', {
+    timeZone: HK_TZ,
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+}
+
+function defaultSemesterSuggestion() {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: HK_TZ, year: 'numeric', month: 'numeric' }).formatToParts(now);
+  const year = Number((parts.find(p => p.type === 'year') || {}).value);
+  const month = Number((parts.find(p => p.type === 'month') || {}).value);
+  if (!year || !month) return '';
+  if (month >= 8 || month <= 1) {
+    const start = month <= 1 ? year - 1 : year;
+    return start + ' 上學期';
+  }
+  return year + ' 下學期';
+}
+
+function weekRelLabel(offset) {
+  const n = offset || 0;
+  if (n === 0) return '本週';
+  if (n === -1) return '上週';
+  if (n === 1) return '下週';
+  if (n < 0) return '本週前 ' + Math.abs(n) + ' 週';
+  return '本週後 ' + n + ' 週';
+}
+
+function captureUndoState() {
+  return {
+    events: JSON.parse(JSON.stringify(data.events || [])),
+    students: JSON.parse(JSON.stringify(data.students || []))
+  };
+}
+
+function updateUndoButton() {
+  const btn = document.getElementById('undoBtn');
+  if (!btn) return;
+  const on = history.length > 0;
+  btn.hidden = !on;
+  btn.disabled = !on;
+  btn.setAttribute('aria-label', on ? '還原上一次時間表或更表變更' : '沒有可還原的變更');
+}
+
+function studentTitleHtml(s) {
+  const finished = isInternshipFinished(s);
+  const hospital = (s.hospital || '').trim();
+  return '<div class="student-title"><strong>' + esc(s.name) + '</strong>' +
+    (hospital ? ' <span class="badge">' + esc(hospital) + '</span>' : '') +
+    (finished ? '<span class="badge badge-done">實習已完</span>' : '') +
+    '</div>';
+}
+
+function studentMetaHtml(s) {
+  const metaRows = [];
+  const studentNo = (s.studentNo || '').trim();
+  const klass = (s.class || '').trim();
+  const ward = (s.ward || '').trim();
+  const endDate = (s.endDate || '').trim();
+  const exam = examSummary(s);
+  if (studentNo) metaRows.push(['學號', studentNo]);
+  if (klass) metaRows.push(['班別', klass]);
+  if (ward) metaRows.push(['病房', ward]);
+  if (endDate) metaRows.push(['結束', endDate]);
+  if (exam) metaRows.push(['考試', exam]);
+  if (!metaRows.length) return '';
+  return '<div class="student-meta">' + metaRows.map(function(row) {
+    return '<span class="student-meta-label">' + esc(row[0]) + '</span><span class="student-meta-value">' + esc(row[1]) + '</span>';
+  }).join('') + '</div>';
+}
+
+function getVisibleStudents() {
+  let list = (data.students || []).slice();
+  if (studentFilter === 'finished') list = list.filter(isInternshipFinished);
+  const q = (studentSearchQuery || '').trim().toLowerCase();
+  if (q) {
+    list = list.filter(s => {
+      const bits = [s.name, s.studentNo, s.class, s.hospital, s.ward, s.endDate, examSummary(s)];
+      return bits.join(' ').toLowerCase().includes(q);
+    });
+  }
+  const sort = data.studentSort || 'added';
+  if (sort === 'name') {
+    list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-HK'));
+  } else if (sort === 'hospital') {
+    list.sort((a, b) => String(a.hospital || '').localeCompare(String(b.hospital || ''), 'zh-HK') || String(a.name || '').localeCompare(String(b.name || ''), 'zh-HK'));
+  } else if (sort === 'endDate') {
+    list.sort((a, b) => {
+      const ae = a.endDate || '9999-99-99';
+      const be = b.endDate || '9999-99-99';
+      return ae.localeCompare(be) || String(a.name || '').localeCompare(String(b.name || ''), 'zh-HK');
+    });
+  }
+  return list;
+}
+
+function syncStudentToolbar() {
+  const search = document.getElementById('studentSearch');
+  if (search && search.value !== studentSearchQuery) search.value = studentSearchQuery;
+  const sortEl = document.getElementById('studentSort');
+  if (sortEl) sortEl.value = data.studentSort || 'added';
+  const allBtn = document.getElementById('filterAllBtn');
+  const doneBtn = document.getElementById('filterDoneBtn');
+  if (allBtn) allBtn.classList.toggle('active', studentFilter !== 'finished');
+  if (doneBtn) doneBtn.classList.toggle('active', studentFilter === 'finished');
+  const labelEl = document.getElementById('semesterLabelInput');
+  if (labelEl && document.activeElement !== labelEl) labelEl.value = data.semesterLabel || '';
+  const archBtn = document.getElementById('archiveSemesterBtn');
+  if (archBtn) archBtn.hidden = !((data.students || []).length);
+  const finBtn = document.getElementById('exportFinishedBtn');
+  if (finBtn) finBtn.hidden = !((data.students || []).some(isInternshipFinished));
+}
+
+function onStudentSearch() {
+  const el = document.getElementById('studentSearch');
+  studentSearchQuery = el ? el.value : '';
+  renderStudents();
+}
+
+function setStudentFilter(mode) {
+  studentFilter = mode === 'finished' ? 'finished' : 'all';
+  renderStudents();
+}
+
+function onStudentSortChange() {
+  const el = document.getElementById('studentSort');
+  const v = el ? el.value : 'added';
+  data.studentSort = (v === 'name' || v === 'hospital' || v === 'endDate') ? v : 'added';
+  save();
+  renderStudents();
+}
+
+function saveSemesterLabel() {
+  const el = document.getElementById('semesterLabelInput');
+  if (!el) return;
+  const next = el.value.trim();
+  if ((data.semesterLabel || '') === next) return;
+  data.semesterLabel = next;
+  save();
+}
+
+function shiftsEqual(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return a.code === b.code && a.label === b.label && a.start === b.start && a.end === b.end && !!a.off === !!b.off;
+}
+
 function isDataRecord(obj) {
   return !!obj && typeof obj === 'object' && !Array.isArray(obj);
 }
@@ -1655,7 +2055,8 @@ function hasUserData(obj) {
   if (!isDataRecord(obj)) return false;
   const ns = Array.isArray(obj.students) ? obj.students.length : 0;
   const ne = Array.isArray(obj.events) ? obj.events.length : 0;
-  return ns > 0 || ne > 0;
+  const na = Array.isArray(obj.archives) ? obj.archives.length : 0;
+  return ns > 0 || ne > 0 || na > 0;
 }
 
 function readStoredRecord(key) {
@@ -1689,6 +2090,8 @@ function migrateLoadedData() {
   }
   if (!data.theme) data.theme = 'pink';
   if (typeof data.weekOffset !== 'number') data.weekOffset = 0;
+  if (typeof data.timetableWeekOffset !== 'number') data.timetableWeekOffset = data.weekOffset || 0;
+  if (typeof data.rosterWeekOffset !== 'number') data.rosterWeekOffset = data.weekOffset || 0;
   if (data.rosterSpan !== 2) data.rosterSpan = 1;
   if (typeof data.weeklyRuleMinTwice !== 'boolean' || typeof data.weeklyRuleOncePerDay !== 'boolean') {
     const legacyOn = data.weeklyRuleCheck !== false;
@@ -1697,6 +2100,16 @@ function migrateLoadedData() {
   }
   data.shiftDefaults = normalizeShiftDefaults(data.shiftDefaults);
   data.settingsOpen = normalizeSettingsOpen(data.settingsOpen);
+  data.workHours = normalizeWorkHours(data.workHours);
+  if (typeof data.semesterLabel !== 'string') data.semesterLabel = '';
+  if (!Array.isArray(data.archives)) data.archives = [];
+  else data.archives = data.archives.map(normalizeArchive).filter(Boolean);
+  if (typeof data.firstOpenTipDismissed !== 'boolean') data.firstOpenTipDismissed = false;
+  if (typeof data.lastExportAt !== 'string') data.lastExportAt = '';
+  if (data.lastExportAt && isNaN(new Date(data.lastExportAt).getTime())) data.lastExportAt = '';
+  if (typeof data.backupReminderSnoozeUntil !== 'string') data.backupReminderSnoozeUntil = '';
+  if (typeof data.installedAt !== 'string' || !data.installedAt) data.installedAt = new Date().toISOString();
+  if (data.studentSort !== 'name' && data.studentSort !== 'hospital' && data.studentSort !== 'endDate') data.studentSort = 'added';
   applyTheme(data.theme, false);
   updateStorageStatus();
 }
@@ -1757,7 +2170,18 @@ function updateStorageStatus() {
   }
   const ns = Array.isArray(data.students) ? data.students.length : 0;
   const ne = Array.isArray(data.events) ? data.events.length : 0;
-  el.textContent = '目前已儲存：' + ns + ' 位學生、' + ne + ' 項時間表。';
+  const na = Array.isArray(data.archives) ? data.archives.length : 0;
+  let msg = '目前已儲存：' + ns + ' 位學生、' + ne + ' 項時間表';
+  if (na) msg += '、' + na + ' 個已封存學期';
+  msg += '。';
+  if (data.lastExportAt) {
+    const when = formatDateTimeHKT(data.lastExportAt);
+    msg += when ? '上次匯出備份：' + when + '（香港時間）。' : '上次匯出備份時間已記錄。';
+  } else {
+    msg += '尚未匯出過備份。建議定期匯出，把檔案存到「檔案」。';
+  }
+  el.textContent = msg;
+  updateBackupReminder();
 }
 
 function requestPersistentStorage() {
@@ -1818,10 +2242,19 @@ function switchTab(tab) {
   const rosterView = document.getElementById('view-roster');
   if (rosterView) rosterView.style.display = tab === 'roster' ? 'block' : 'none';
   document.getElementById('view-settings').style.display = tab === 'settings' ? 'block' : 'none';
-  if (tab === 'students') renderStudents();
+  if (tab === 'students') { renderStudents(); updateBackupReminder(); }
   if (tab === 'schedule') renderSchedule();
   if (tab === 'roster') renderRoster();
-  if (tab === 'settings') { renderActivityTypes(); renderThemePicker(); renderWeeklyRuleCheckToggle(); renderShiftDefaultsEditor(); applySettingsSectionState(); }
+  if (tab === 'settings') {
+    renderActivityTypes();
+    renderThemePicker();
+    renderWeeklyRuleCheckToggle();
+    renderShiftDefaultsEditor();
+    renderWorkHoursEditor();
+    renderArchivesList();
+    updateStorageStatus();
+    applySettingsSectionState();
+  }
 }
 
 function updateDeleteAllStudentsButton() {
@@ -1832,39 +2265,27 @@ function updateDeleteAllStudentsButton() {
 function renderStudents() {
   const list = document.getElementById('student-list');
   updateDeleteAllStudentsButton();
+  syncStudentToolbar();
   if (data.students.length === 0) {
-    list.innerHTML = '<div class="empty">尚未新增學生</div>';
+    list.innerHTML = '<div class="empty">尚未新增學生。<span class="empty-guide">請先新增學生，再到時間表排訪視。</span></div>';
     return;
   }
-  list.innerHTML = data.students.map(s => {
-    const finished = isInternshipFinished(s);
-    const metaRows = [];
-    const studentNo = (s.studentNo || '').trim();
-    const klass = (s.class || '').trim();
-    const ward = (s.ward || '').trim();
-    const endDate = (s.endDate || '').trim();
-    const exam = examSummary(s);
-    if (studentNo) metaRows.push(['學號', studentNo]);
-    if (klass) metaRows.push(['班別', klass]);
-    if (ward) metaRows.push(['病房', ward]);
-    if (endDate) metaRows.push(['結束', endDate]);
-    if (exam) metaRows.push(['考試', exam]);
-    const metaHtml = metaRows.map(function(row) {
-      return '<span class="student-meta-label">' + esc(row[0]) + '</span><span class="student-meta-value">' + esc(row[1]) + '</span>';
-    }).join('');
-    const hospital = (s.hospital || '').trim();
+  const visible = getVisibleStudents();
+  if (!visible.length) {
+    list.innerHTML = '<div class="empty">沒有符合的學生。<span class="empty-guide">可改搜尋字詞，或改為顯示全部學生。</span></div>';
+    return;
+  }
+  list.innerHTML = visible.map(s => {
     return `
     <div class="student-item">
       <div class="meta">
-        <div class="student-title">
-          <strong>${esc(s.name)}</strong>${hospital ? ' <span class="badge">' + esc(hospital) + '</span>' : ''}${finished ? '<span class="badge badge-done">實習已完</span>' : ''}
-        </div>
-        ${metaHtml ? '<div class="student-meta">' + metaHtml + '</div>' : ''}
+        ${studentTitleHtml(s)}
+        ${studentMetaHtml(s)}
       </div>
       <div class="student-actions">
         <button class="btn secondary" style="width:auto; padding:6px 12px; margin-top:0;" onclick="editStudent('${s.id}')">編輯</button>
         <button class="btn secondary" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentRoster('${s.id}')">更表</button>
-        <button class="btn${finished ? '' : ' secondary'}" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentSummary('${s.id}')">匯出總結</button>
+        <button class="btn${isInternshipFinished(s) ? '' : ' secondary'}" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentSummary('${s.id}')">匯出總結</button>
       </div>
     </div>`;
   }).join('');
@@ -2034,7 +2455,13 @@ function getWeekDates(offset = 0) {
 }
 
 function changeWeek(delta) {
-  data.weekOffset = (data.weekOffset || 0) + delta;
+  data.timetableWeekOffset = (data.timetableWeekOffset || 0) + delta;
+  save();
+  renderSchedule();
+}
+
+function goToThisWeek() {
+  data.timetableWeekOffset = 0;
   save();
   renderSchedule();
 }
@@ -2056,8 +2483,8 @@ function formatDuration(mins) {
 }
 
 function getFreeSlots(events) {
-  const WORK_START = timeToMinutes('08:15');
-  const WORK_END = timeToMinutes('17:00');
+  const WORK_START = workStartMin();
+  const WORK_END = workEndMin();
   const slots = [];
   const busy = events.map(e => {
     const start = timeToMinutes(e.start);
@@ -2089,14 +2516,30 @@ function getFreeSlots(events) {
 }
 
 function renderSchedule() {
-  const offset = data.weekOffset || 0;
+  const offset = data.timetableWeekOffset || 0;
   const days = getWeekDates(offset);
   const title = document.getElementById('week-title');
-  title.textContent = formatDayRange(days[0], days[6]);
+  if (title) title.textContent = formatDayRange(days[0], days[6]);
+  const rel = document.getElementById('week-rel');
+  if (rel) rel.textContent = weekRelLabel(offset);
+  const thisBtn = document.getElementById('thisWeekBtn');
+  if (thisBtn) {
+    const onThis = offset === 0;
+    thisBtn.disabled = onThis;
+    thisBtn.classList.toggle('is-disabled', onThis);
+    thisBtn.setAttribute('aria-current', onThis ? 'date' : 'false');
+  }
+  updateUndoButton();
 
-  let html = renderRulePanel(days);
+  let html = '';
+  if (!data.students.length) {
+    html += '<div class="empty">尚未新增學生。<span class="empty-guide">請先到「學生」頁新增，再到這裏排訪視。</span></div>';
+  }
+  html += renderRulePanel(days);
+  const today = todayStr();
   days.forEach(day => {
     const dateStr = toDateStr(day);
+    const isToday = dateStr === today;
     const dayEvents = data.events.filter(e => e.date === dateStr);
     const freeSlots = getFreeSlots(dayEvents);
     const totalFree = freeSlots.reduce((sum, s) => sum + (s.end - s.start), 0);
@@ -2128,13 +2571,15 @@ function renderSchedule() {
     // 按時間排序
     timeline.sort((a, b) => a.start - b.start);
 
-    html += `<div class="day-header" data-date="${dateStr}">
-      <span>${formatDayLabel(day)}</span>
+    html += `<div class="day-header${isToday ? ' today' : ''}" data-date="${dateStr}">
+      <span>${formatDayLabel(day)}${isToday ? '<span class="today-badge">今天</span>' : ''}</span>
       <span class="free-total">剩餘 ${formatDuration(totalFree)}</span>
     </div>`;
 
+    const workLabel = workHoursLabel();
+    const workDur = workEndMin() - workStartMin();
     if (timeline.length === 0) {
-      html += `<div class="free-time" onclick="openEventModal('${dateStr}', '08:15', 525)">全天空閒（08:15–17:00） · 點擊加入排程</div>`;
+      html += `<div class="free-time" onclick="openEventModal('${dateStr}', '${workStart()}', ${workDur})">全天空閒（${workLabel}） · 點擊加入排程</div>`;
     } else {
       timeline.forEach(item => {
         if (item.type === 'event') {
@@ -2143,17 +2588,18 @@ function renderSchedule() {
           const end = minutesToTime(timeToMinutes(e.start) + (e.duration || 60));
           const conflicts = detectConflicts(e, e.id);
           const conflictClass = conflicts.length > 0 ? ' conflict' : '';
-          const conflictNote = conflicts.length > 0 ? `<br><small class="conflict-note">⚠ ${conflicts[0]}</small>` : '';
+          const conflictNote = conflicts.length > 0 ? `<br><small class="conflict-note">⚠ ${esc(conflicts[0])}</small>` : '';
           const at = data.activityTypes.find(a => a.id === e.type || a.label === e.typeLabel);
           const color = at && at.color ? at.color : '#d46a8a';
-          html += `<div class="swipe-container" data-event-id="${e.id}">
+          html += `<div class="swipe-container" data-event-id="${e.id}" title="向左滑可刪除">
             <div class="timeline-item event-item${conflictClass}" style="border-left: 4px solid ${color};" onclick="openEventModal(null, null, null, '${e.id}')">
               <div class="info">
-                <div style="font-weight:600;">${e.start}–${end}</div>
-                <div style="color:${color}; font-weight:600;">${e.typeLabel || e.type}</div>
-                <small class="note-muted">${esc(formatStudentMeta(stu))}${e.note ? (stu ? ' · ' : '') + esc(e.note) : ''}</small>
+                <div style="font-weight:600;">${esc(e.start)}–${esc(end)}</div>
+                <div style="color:${color}; font-weight:600;">${esc(e.typeLabel || e.type || '')}</div>
+                <small class="note-muted">${esc(formatStudentMeta(stu))}${e.note ? (stu ? ' · ' : '') + esc(e.note) : ''}</small>${conflictNote}
               </div>
             </div>
+            <span class="swipe-hint" aria-hidden="true">‹</span>
             <button class="swipe-delete" data-id="${e.id}" type="button">刪除</button>
           </div>`;
         } else {
@@ -2248,25 +2694,116 @@ function applySuggestion(type, sub, duration) {
   // 嘗試找到匹配的 activity type
   const matched = data.activityTypes.find(a => a.type === type && (a.sub === sub || !sub));
   if (matched) {
-    document.getElementById('eType').value = matched.id;
-    onActivityTypeChange();
+    setEventActivityType(matched.id);
   }
   document.getElementById('eDuration').value = duration;
-  document.getElementById('suggestions').style.display = 'none';
+  onEventTimeFieldChange('duration');
+  const suggestionsDiv = document.getElementById('suggestions');
+  if (suggestionsDiv) suggestionsDiv.style.display = 'none';
 }
 
 function populateActivityTypeSelect(selectedId, extraLabel) {
-  const sel = document.getElementById('eType');
-  const ids = new Set((data.activityTypes || []).map(at => String(at.id)));
-  sel.innerHTML = '<option value="">— 選擇項目 —</option>' +
-    data.activityTypes.map(at => `<option value="${esc(at.id)}">${esc(at.label)}</option>`).join('');
-  if (selectedId && !ids.has(String(selectedId))) {
-    const opt = document.createElement('option');
-    opt.value = String(selectedId);
-    opt.textContent = extraLabel || selectedId;
-    sel.appendChild(opt);
+  setEventActivityType(selectedId || '', extraLabel);
+}
+
+function activityTypeGroups() {
+  const groups = [
+    { key: 'exam', label: '考試' },
+    { key: 'coaching', label: 'Coaching' },
+    { key: 'travel', label: '交通' },
+    { key: 'visit', label: 'Weekly Visit' },
+    { key: 'lab', label: 'Lab' },
+    { key: 'meeting', label: 'Meeting' },
+    { key: 'zoom', label: 'Zoom' },
+    { key: 'office', label: 'Office' },
+    { key: 'other', label: '其他' }
+  ];
+  const used = new Set();
+  const byKey = {};
+  groups.forEach(g => { byKey[g.key] = []; });
+  (data.activityTypes || []).forEach(at => {
+    const key = groups.some(g => g.key === at.type) ? at.type : 'other';
+    byKey[key].push(at);
+    used.add(String(at.id));
+  });
+  return { groups, byKey, used };
+}
+
+function setEventStudent(id) {
+  const el = document.getElementById('eStudent');
+  if (el) el.value = id || '';
+  renderEventStudentPicker();
+  updateDutyHint();
+}
+
+function setEventActivityType(id, extraLabel) {
+  const el = document.getElementById('eType');
+  if (el) {
+    el.value = id || '';
+    el.dataset.extraLabel = extraLabel || '';
   }
-  if (selectedId) sel.value = String(selectedId);
+  renderEventTypePicker();
+}
+
+function renderEventStudentPicker() {
+  const box = document.getElementById('eStudentPicker');
+  const hidden = document.getElementById('eStudent');
+  if (!box || !hidden) return;
+  const selected = hidden.value || '';
+  const q = ((document.getElementById('eStudentSearch') || {}).value || '').trim().toLowerCase();
+  let list = (data.students || []).slice();
+  if (q) {
+    list = list.filter(s => [s.name, s.studentNo, s.class, s.hospital, s.ward].join(' ').toLowerCase().includes(q));
+  }
+  let html = `<button type="button" class="choice-btn${selected ? '' : ' active'}" aria-pressed="${selected ? 'false' : 'true'}" onclick="setEventStudent('')">不指定</button>`;
+  if (selected && !(data.students || []).some(s => String(s.id) === String(selected))) {
+    const sid = String(selected).replace(/'/g, '');
+    html += `<button type="button" class="choice-btn active" aria-pressed="true" onclick="setEventStudent('${sid}')">（原指定學生已不在名單）</button>`;
+  }
+  html += list.map(s => {
+    const on = String(s.id) === String(selected);
+    const sub = s.hospital ? (' · ' + s.hospital) : '';
+    const sid = String(s.id).replace(/'/g, '');
+    return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="setEventStudent('${sid}')">${esc(s.name)}${esc(sub)}</button>`;
+  }).join('');
+  box.innerHTML = html;
+}
+
+function renderEventTypePicker() {
+  const box = document.getElementById('eTypePicker');
+  const hidden = document.getElementById('eType');
+  if (!box || !hidden) return;
+  const selected = hidden.value || '';
+  const q = ((document.getElementById('eTypeSearch') || {}).value || '').trim().toLowerCase();
+  const packed = activityTypeGroups();
+  const groups = packed.groups;
+  const byKey = packed.byKey;
+  const used = packed.used;
+  let html = `<button type="button" class="choice-btn${selected ? '' : ' active'}" aria-pressed="${selected ? 'false' : 'true'}" onclick="selectEventActivityType('')">尚未選擇</button>`;
+  if (selected && !used.has(String(selected))) {
+    const extra = hidden.dataset.extraLabel || selected;
+    const tid = String(selected).replace(/'/g, '');
+    html += `<button type="button" class="choice-btn active" aria-pressed="true" onclick="selectEventActivityType('${tid}')">${esc(extra)}</button>`;
+  }
+  groups.forEach(g => {
+    let items = byKey[g.key] || [];
+    if (q) items = items.filter(at => String(at.label || '').toLowerCase().includes(q));
+    if (!items.length) return;
+    html += `<div class="picker-group-label">${esc(g.label)}</div>`;
+    html += items.map(at => {
+      const on = String(at.id) === String(selected);
+      const tid = String(at.id).replace(/'/g, '');
+      return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="selectEventActivityType('${tid}')">${esc(at.label)}</button>`;
+    }).join('');
+  });
+  box.innerHTML = html;
+}
+
+function selectEventActivityType(id) {
+  const el = document.getElementById('eType');
+  if (el) el.value = id || '';
+  renderEventTypePicker();
+  onActivityTypeChange();
 }
 
 function formatStudentMeta(stu) {
@@ -2290,18 +2827,22 @@ function onActivityTypeChange() {
   const at = data.activityTypes.find(a => a.id === id);
   if (at && at.duration) {
     document.getElementById('eDuration').value = at.duration;
+    onEventTimeFieldChange('duration');
   }
 }
 
 function openEventModal(preDate, preStart, maxDuration, editId) {
-  const studentSel = document.getElementById('eStudent');
-  studentSel.innerHTML = '<option value="">— 不指定 —</option>' + data.students.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.hospital ? ' (' + esc(s.hospital) + ')' : ''}</option>`).join('');
+  const searchStu = document.getElementById('eStudentSearch');
+  const searchType = document.getElementById('eTypeSearch');
+  if (searchStu) searchStu.value = '';
+  if (searchType) searchType.value = '';
 
   document.getElementById('eventId').value = editId || '';
   const titleEl = document.getElementById('eventModalTitle');
   const summaryEl = document.getElementById('editSummary');
   let selectedTypeId = '';
   let extraTypeLabel = '';
+  let selectedStudentId = '';
 
   if (editId) {
     titleEl.textContent = '編輯中';
@@ -2319,13 +2860,7 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
       document.getElementById('eStart').value = ev.start || '';
       document.getElementById('eDuration').value = ev.duration || 60;
       document.getElementById('eNote').value = ev.note || '';
-      if (ev.studentId && !data.students.some(s => String(s.id) === String(ev.studentId))) {
-        const opt = document.createElement('option');
-        opt.value = String(ev.studentId);
-        opt.textContent = '（原指定學生已不在名單）';
-        studentSel.appendChild(opt);
-      }
-      studentSel.value = ev.studentId ? String(ev.studentId) : '';
+      selectedStudentId = ev.studentId ? String(ev.studentId) : '';
       const matched = matchActivityType(ev);
       if (matched) {
         selectedTypeId = matched.id;
@@ -2339,13 +2874,17 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
     summaryEl.style.display = 'none';
     document.getElementById('deleteEventBtn').style.display = 'none';
     document.getElementById('eDate').value = preDate || todayStr();
-    document.getElementById('eStart').value = preStart || '08:30';
+    document.getElementById('eStart').value = preStart || workStart();
     document.getElementById('eDuration').value = 60;
     document.getElementById('eNote').value = '';
-    studentSel.value = '';
+    selectedStudentId = '';
   }
 
-  populateActivityTypeSelect(selectedTypeId, extraTypeLabel);
+  const stuHidden = document.getElementById('eStudent');
+  if (stuHidden) stuHidden.value = selectedStudentId;
+  setEventActivityType(selectedTypeId, extraTypeLabel);
+  renderEventStudentPicker();
+  syncEventEndFromStartDuration();
 
   const suggestionsDiv = document.getElementById('suggestions');
   suggestionsDiv.style.display = editId ? 'none' : 'block';
@@ -2372,12 +2911,12 @@ function detectConflicts(event, excludeId = null) {
   const conflicts = [];
   const start = timeToMinutes(event.start);
   const end = start + (event.duration || 60);
-  const WORK_START = timeToMinutes('08:15');
-  const WORK_END = timeToMinutes('17:00');
+  const WORK_START = workStartMin();
+  const WORK_END = workEndMin();
 
   // 超出工作時間
   if (start < WORK_START || end > WORK_END) {
-    conflicts.push('超出工作時間（08:15–17:00）');
+    conflicts.push('超出工作時間（' + workHoursLabel() + '）');
   }
 
   // 同一天重疊
@@ -2443,8 +2982,8 @@ function saveEvent() {
     const editId = document.getElementById('eventId').value;
     const typeId = document.getElementById('eType').value;
     const at = data.activityTypes.find(a => a.id === typeId);
-    const sel = document.getElementById('eType');
-    const selectedText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '自訂';
+    const typeEl = document.getElementById('eType');
+    const selectedText = (at && at.label) || (typeEl && typeEl.dataset.extraLabel) || '自訂';
     const event = {
       id: editId || Date.now().toString(),
       date: document.getElementById('eDate').value,
@@ -2467,6 +3006,8 @@ function saveEvent() {
       const msg = `前一個活動在 ${travelInfo.prevHosp}，本次在 ${travelInfo.newHosp}。\n是否預留 1 小時交通時間${shiftText}？`;
       doTravel = confirm(msg);
     }
+
+    const previous = JSON.parse(JSON.stringify(data.events));
 
     const existingIdx = data.events.findIndex(e => e.id === event.id);
     if (existingIdx >= 0) data.events[existingIdx] = event;
@@ -2504,11 +3045,12 @@ function saveEvent() {
     if (conflicts.length > 0) {
       const msg = '發現排程衝突：\n\n' + conflicts.join('\n') + '\n\n仍要儲存嗎？';
       if (!confirm(msg)) {
-        data.events = data.events.filter(e => e.id !== event.id);
+        data.events = previous;
         return;
       }
     }
 
+    pushHistorySnapshot({ events: previous, students: JSON.parse(JSON.stringify(data.students)) });
     save();
     closeModal('eventModal');
     renderSchedule();
@@ -2520,21 +3062,6 @@ function saveEvent() {
 function closeModal(id) { 
   const el = document.getElementById(id);
   if (el) el.classList.remove('show');
-}
-
-function deleteCurrentEvent() {
-  alert('按鈕已點擊');
-  const id = document.getElementById('eventId').value;
-  if (!id) {
-    alert('找不到項目');
-    return;
-  }
-  if (!confirm('確定刪除？')) return;
-  pushHistory();
-  data.events = data.events.filter(e => String(e.id) !== String(id));
-  save();
-  closeModal('eventModal');
-  renderSchedule();
 }
 
 // 滑動刪除
@@ -2680,7 +3207,7 @@ function deleteActivityType(id) {
 
 
 function getRosterDays() {
-  const offset = data.weekOffset || 0;
+  const offset = data.rosterWeekOffset || 0;
   const span = data.rosterSpan === 2 ? 2 : 1;
   const days = getWeekDates(offset);
   if (span === 2) getWeekDates(offset + 1).forEach(d => days.push(d));
@@ -2751,8 +3278,9 @@ function renderRulePanel(days) {
     } else {
       const items = [];
       short.forEach(x => {
-        if (x.count === 0) items.push(`<li><strong>${esc(x.student.name)}</strong>：本週尚未編排（0 / 2）</li>`);
-        else items.push(`<li><strong>${esc(x.student.name)}</strong>：本週只出現 ${x.count} 次（尚欠 ${x.needed} 次）</li>`);
+        const nameBtn = `<button type="button" class="link-btn" onclick="scheduleVisitForStudent('${x.student.id}')">${esc(x.student.name)}</button>`;
+        if (x.count === 0) items.push(`<li>${nameBtn}：本週尚未編排（0 / 2）</li>`);
+        else items.push(`<li>${nameBtn}：本週只出現 ${x.count} 次（尚欠 ${x.needed} 次）</li>`);
       });
       dailyDup.forEach(x => {
         items.push(`<li><strong>${esc(x.student.name)}</strong>：${esc(formatDayLabel(dateFromStr(x.date)))} 出現 ${x.count} 次（一日只可 1 次）</li>`);
@@ -2830,7 +3358,7 @@ function setRosterSpan(n) {
 }
 
 function changeRosterWeek(delta) {
-  data.weekOffset = (data.weekOffset || 0) + delta;
+  data.rosterWeekOffset = (data.rosterWeekOffset || 0) + delta;
   save();
   renderRoster();
 }
@@ -2853,7 +3381,7 @@ function renderRoster() {
     return;
   }
 
-  list.innerHTML = data.students.map(s => {
+  list.innerHTML = renderMissingShiftsSummary(days) + data.students.map(s => {
     const daysHtml = days.map(d => {
       const ds = toDateStr(d);
       const shift = s.shifts && s.shifts[ds];
@@ -2863,13 +3391,9 @@ function renderRoster() {
         <span class="dval">${esc(shift ? formatShift(shift) : '點擊輸入')}</span>
       </button>`;
     }).join('');
-    const bits = [];
-    if (s.studentNo) bits.push('學號 ' + s.studentNo);
-    if (s.class) bits.push(s.class);
-    if (s.ward) bits.push('病房 ' + s.ward);
     return `<div class="card shift-student-card" id="roster-stu-${s.id}">
-      <h3>${esc(s.name)} <span class="badge">${esc(s.hospital || '')}</span></h3>
-      <div class="hint">${esc(bits.join(' · '))}</div>
+      ${studentTitleHtml(s)}
+      ${studentMetaHtml(s)}
       <div class="shift-days">${daysHtml}</div>
       <button class="btn secondary" onclick="copyPrevRosterStudent('${s.id}')">複製此學生上一段更別</button>
     </div>`;
@@ -2891,7 +3415,7 @@ function renderRoster() {
 function copyShiftsFromPrev(studentIds) {
   const span = data.rosterSpan === 2 ? 2 : 1;
   const destDays = getRosterDays();
-  const srcOffset = (data.weekOffset || 0) - span;
+  const srcOffset = (data.rosterWeekOffset || 0) - span;
   const srcDays = [];
   for (let i = 0; i < span; i++) getWeekDates(srcOffset + i).forEach(d => srcDays.push(d));
   studentIds.forEach(id => {
@@ -2910,6 +3434,7 @@ function copyShiftsFromPrev(studentIds) {
 function copyPrevRosterAll() {
   const n = getRosterDays().length;
   if (!confirm('將上一段 ' + n + ' 日的更別複製到這段？已填寫的日子會被覆蓋。')) return;
+  pushHistory();
   copyShiftsFromPrev(data.students.map(s => s.id));
   save();
   renderRoster();
@@ -2921,6 +3446,7 @@ function copyPrevRosterStudent(id) {
   if (!s) return;
   const n = getRosterDays().length;
   if (!confirm('將「' + s.name + '」上一段 ' + n + ' 日的更別複製到這段？已填寫的日子會被覆蓋。')) return;
+  pushHistory();
   copyShiftsFromPrev([id]);
   save();
   renderRoster();
@@ -2975,6 +3501,7 @@ function restoreShiftDefaults() {
 
 function openShiftPicker(studentId, dateStr) {
   const s = data.students.find(x => x.id === studentId);
+  shiftHistoryPushed = false;
   pendingShift = { studentId, date: dateStr, typeId: 'CUSTOM' };
   document.getElementById('shiftModalTitle').textContent = '設定更別';
   document.getElementById('shiftModalHint').textContent = (s ? s.name : '') + ' · ' + formatDayLabel(dateFromStr(dateStr));
@@ -3041,6 +3568,11 @@ function persistPendingShift(opts) {
     }
     shift = { code: t.id, label: t.label, start, end, off: false };
   }
+  const existing = getStudentShift(pendingShift.studentId, pendingShift.date);
+  if (!shiftsEqual(existing, shift) && !shiftHistoryPushed) {
+    pushHistory();
+    shiftHistoryPushed = true;
+  }
   setStudentShift(pendingShift.studentId, pendingShift.date, shift);
   save();
   renderRoster();
@@ -3066,6 +3598,7 @@ function confirmClearShift(studentId, dateStr) {
   const who = s ? s.name : '學生';
   const when = formatDayLabel(dateFromStr(dateStr));
   if (!confirm('確定清除「' + who + '」在 ' + when + ' 的更別？此日會變回未輸入。')) return;
+  pushHistory();
   setStudentShift(studentId, dateStr, null);
   save();
   if (pendingShift.studentId === studentId && pendingShift.date === dateStr) {
@@ -3333,6 +3866,7 @@ function importRosterCsv() {
   if (result.warnings.length) msg += '\n\n注意：\n' + result.warnings.slice(0, 10).join('\n');
   msg += '\n\n確定匯入？已有更別的日子會被覆蓋。';
   if (!confirm(msg)) return;
+  pushHistory();
   result.entries.forEach(en => setStudentShift(en.studentId, en.date, en.shift));
   save();
   closeModal('csvModal');
@@ -3845,9 +4379,9 @@ async function shareOrDownload(blob, filename) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: filename });
-      return;
+      return 'shared';
     } catch (err) {
-      if (err && err.name === 'AbortError') return;
+      if (err && err.name === 'AbortError') return 'aborted';
     }
   }
   const a = document.createElement('a');
@@ -3855,6 +4389,7 @@ async function shareOrDownload(blob, filename) {
   a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return 'downloaded';
 }
 
 async function exportSummaryPng() {
@@ -3954,6 +4489,372 @@ async function canvasToPdfBlob(canvas) {
 }
 
 
+
+function onEventTimeFieldChange(source) {
+  const startEl = document.getElementById('eStart');
+  const endEl = document.getElementById('eEnd');
+  const durEl = document.getElementById('eDuration');
+  const hint = document.getElementById('eEndHint');
+  const defaultHint = '結束時間會隨開始與時長更新，亦可直接改結束時間。';
+  if (!startEl || !endEl || !durEl) return;
+  const start = parseHm(startEl.value);
+  if (source === 'end') {
+    const end = parseHm(endEl.value);
+    if (start == null || end == null) {
+      if (hint) hint.textContent = '請填寫有效的開始與結束時間。';
+      updateDutyHint();
+      return;
+    }
+    if (end <= start) {
+      if (hint) hint.textContent = '結束時間須晚於開始時間。';
+      updateDutyHint();
+      return;
+    }
+    durEl.value = String(end - start);
+    if (hint) hint.textContent = defaultHint;
+  } else {
+    syncEventEndFromStartDuration();
+  }
+  updateDutyHint();
+}
+
+function syncEventEndFromStartDuration() {
+  const startEl = document.getElementById('eStart');
+  const endEl = document.getElementById('eEnd');
+  const durEl = document.getElementById('eDuration');
+  const hint = document.getElementById('eEndHint');
+  const defaultHint = '結束時間會隨開始與時長更新，亦可直接改結束時間。';
+  if (!startEl || !endEl || !durEl) return;
+  const start = parseHm(startEl.value);
+  const dur = parseInt(durEl.value, 10) || 0;
+  if (start == null || dur <= 0) {
+    if (hint) hint.textContent = '請填寫開始時間與時長。';
+    return;
+  }
+  const end = start + dur;
+  if (end >= 24 * 60) {
+    endEl.value = '';
+    if (hint) hint.textContent = '結束為翌日 ' + minutesToTime(end - 24 * 60) + '（跨日，請用時長調整）。';
+  } else {
+    endEl.value = minutesToTime(end);
+    if (hint) hint.textContent = defaultHint;
+  }
+}
+
+function renderWorkHoursEditor() {
+  const el = document.getElementById('work-hours-editor');
+  if (!el) return;
+  const wh = workHours();
+  el.innerHTML = `
+    <div class="shift-default-row">
+      <span class="shift-default-label">每日工作時間</span>
+      <label class="shift-default-field">
+        <span>開始</span>
+        <input type="time" id="workHoursStart" value="${esc(wh.start)}" aria-label="工作開始時間">
+      </label>
+      <label class="shift-default-field">
+        <span>結束</span>
+        <input type="time" id="workHoursEnd" value="${esc(wh.end)}" aria-label="工作結束時間">
+      </label>
+    </div>`;
+}
+
+function saveWorkHours() {
+  const startEl = document.getElementById('workHoursStart');
+  const endEl = document.getElementById('workHoursEnd');
+  const start = startEl ? String(startEl.value || '').slice(0, 5) : '';
+  const end = endEl ? String(endEl.value || '').slice(0, 5) : '';
+  if (parseHm(start) == null || parseHm(end) == null) return alert('請填寫開始與結束時間。');
+  if (parseHm(start) >= parseHm(end)) return alert('開始時間須早於結束時間。教師工作時間以同一日計算，例如 08:15–17:00。');
+  data.workHours = { start, end };
+  save();
+  renderWorkHoursEditor();
+  renderSchedule();
+  alert('已儲存工作時間（' + start + '–' + end + '）。');
+}
+
+function restoreWorkHours() {
+  if (!confirm('恢復預設工作時間 08:15–17:00？')) return;
+  data.workHours = defaultWorkHours();
+  save();
+  renderWorkHoursEditor();
+  renderSchedule();
+}
+
+function renderMissingShiftsSummary(days) {
+  const dateStrs = weekDateStrs(days);
+  const periodStart = dateStrs[0];
+  const active = (data.students || []).filter(s => !(s.endDate && s.endDate < periodStart));
+  const missing = active.map(s => {
+    const gaps = dateStrs.filter(ds => !(s.shifts && s.shifts[ds]));
+    return { student: s, gaps };
+  }).filter(x => x.gaps.length);
+  if (!active.length) {
+    return '<div class="rule-panel"><h3>尚未輸入更別</h3><p class="hint" style="margin-top:0;">本段沒有仍在實習、需要填更表的學生。</p></div>';
+  }
+  if (!missing.length) {
+    return '<div class="rule-panel ok"><h3>尚未輸入更別</h3><p class="ok-note">本段 ' + active.length + ' 位需填更表的學生均已輸入更別。</p></div>';
+  }
+  const names = missing.map(x => esc(x.student.name) + '（缺 ' + x.gaps.length + ' 日）').join('、');
+  return '<div class="rule-panel warn"><h3>尚未輸入更別</h3><p class="hint" style="margin-top:0;">本段 ' + missing.length + ' 位學生尚未填完整更別：' + names + '。</p></div>';
+}
+
+function suggestSlotForStudent(studentId) {
+  const days = getWeekDates(data.timetableWeekOffset || 0);
+  const visit = (data.activityTypes || []).find(a => a.type === 'visit') || { duration: 15 };
+  const dur = visit.duration || 15;
+  const today = todayStr();
+  const ordered = days.slice().sort((a, b) => {
+    const da = toDateStr(a);
+    const db = toDateStr(b);
+    const ap = da < today ? 1 : 0;
+    const bp = db < today ? 1 : 0;
+    return ap - bp || da.localeCompare(db);
+  });
+  for (const day of ordered) {
+    const ds = toDateStr(day);
+    const stu = data.students.find(s => String(s.id) === String(studentId));
+    if (stu && stu.endDate && stu.endDate < ds) continue;
+    if (data.events.some(e => String(e.studentId) === String(studentId) && e.date === ds)) continue;
+    const shift = getStudentShift(studentId, ds);
+    if (shift && shift.off) continue;
+    const dayEvents = data.events.filter(e => e.date === ds);
+    const slots = getFreeSlots(dayEvents);
+    for (const slot of slots) {
+      if (slot.end - slot.start < dur) continue;
+      let start = slot.start;
+      if (shift && shift.start && shift.end) {
+        const ss = timeToMinutes(shift.start);
+        const se = shift.end < shift.start ? timeToMinutes(shift.end) + 24 * 60 : timeToMinutes(shift.end);
+        const overlapStart = Math.max(slot.start, ss);
+        const overlapEnd = Math.min(slot.end, se);
+        if (overlapEnd - overlapStart < dur) continue;
+        start = overlapStart;
+      }
+      return { date: ds, start: minutesToTime(start), duration: dur, maxDuration: slot.end - start, typeId: visit.id || '' };
+    }
+  }
+  const fallbackDate = (ordered[0] && toDateStr(ordered[0])) || today;
+  return { date: fallbackDate, start: workStart(), duration: dur, maxDuration: workEndMin() - workStartMin(), typeId: visit.id || '' };
+}
+
+function scheduleVisitForStudent(studentId) {
+  if (!studentId) return;
+  const slot = suggestSlotForStudent(studentId);
+  openEventModal(slot.date, slot.start, slot.maxDuration, null);
+  setEventStudent(studentId);
+  if (slot.typeId) {
+    setEventActivityType(slot.typeId);
+    const at = (data.activityTypes || []).find(a => String(a.id) === String(slot.typeId));
+    if (at && at.duration) document.getElementById('eDuration').value = at.duration;
+    else document.getElementById('eDuration').value = slot.duration;
+    syncEventEndFromStartDuration();
+  }
+  updateDutyHint();
+}
+
+function copyPrevWeekTimetable() {
+  const destOffset = data.timetableWeekOffset || 0;
+  const srcOffset = destOffset - 1;
+  const srcDays = getWeekDates(srcOffset);
+  const destDays = getWeekDates(destOffset);
+  const srcDates = srcDays.map(toDateStr);
+  const destDates = destDays.map(toDateStr);
+  const srcEvents = data.events.filter(e => srcDates.includes(e.date));
+  if (!srcEvents.length) return alert('上一週沒有可複製的項目。');
+  const existing = data.events.filter(e => destDates.includes(e.date));
+  let msg = '將「' + formatDayRange(srcDays[0], srcDays[6]) + '」的 ' + srcEvents.length + ' 個項目複製到「' + formatDayRange(destDays[0], destDays[6]) + '」？\n日期會對應調整（例如週一對週一）。';
+  if (existing.length) {
+    msg += '\n\n這週已有 ' + existing.length + ' 個項目，不會自動刪除；複製後可能出現重疊，請再檢查。';
+  }
+  if (!confirm(msg)) return;
+  pushHistory();
+  srcEvents.forEach((e, i) => {
+    const idx = srcDates.indexOf(e.date);
+    const copy = JSON.parse(JSON.stringify(e));
+    copy.id = Date.now().toString() + '_' + i + '_' + Math.random().toString(36).slice(2, 7);
+    copy.date = destDates[idx];
+    data.events.push(copy);
+  });
+  save();
+  renderSchedule();
+  alert('已複製上一週時間表。');
+}
+
+function showFirstOpenTip() {
+  const el = document.getElementById('first-open-tip');
+  if (!el) return;
+  el.hidden = !!data.firstOpenTipDismissed;
+}
+
+function dismissFirstOpenTip() {
+  data.firstOpenTipDismissed = true;
+  save();
+  showFirstOpenTip();
+}
+
+function shouldShowBackupReminder() {
+  if (storageLoadError) return false;
+  if (!hasUserData(data)) return false;
+  if (data.backupReminderSnoozeUntil) {
+    const snooze = new Date(data.backupReminderSnoozeUntil);
+    if (!isNaN(snooze.getTime()) && snooze.getTime() > Date.now()) return false;
+  }
+  const basis = data.lastExportAt || data.installedAt;
+  if (!basis) return false;
+  const t = new Date(basis);
+  if (isNaN(t.getTime())) return false;
+  return (Date.now() - t.getTime()) >= 7 * 24 * 60 * 60 * 1000;
+}
+
+function updateBackupReminder() {
+  const box = document.getElementById('backup-reminder');
+  const textEl = document.getElementById('backup-reminder-text');
+  if (!box) return;
+  const show = shouldShowBackupReminder();
+  box.hidden = !show;
+  if (show && textEl) {
+    textEl.textContent = data.lastExportAt
+      ? '已經超過一星期沒有匯出備份。建議現在匯出一份，把檔案存到「檔案」，以免資料意外消失。'
+      : '已經使用超過一星期，尚未匯出備份。建議按「匯出備份」，把檔案存到「檔案」，以免資料意外消失。';
+  }
+}
+
+function markBackupExported() {
+  data.lastExportAt = new Date().toISOString();
+  data.backupReminderSnoozeUntil = '';
+  save();
+  updateStorageStatus();
+  updateBackupReminder();
+}
+
+function snoozeBackupReminder() {
+  data.backupReminderSnoozeUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  save();
+  updateBackupReminder();
+}
+
+function confirmArchiveSemester() {
+  if (!(data.students || []).length) return alert('目前沒有學生可封存。');
+  let label = (data.semesterLabel || '').trim();
+  if (!label) {
+    const entered = prompt('請為此學期輸入名稱，方便之後分辨（例如：' + defaultSemesterSuggestion() + '）。', defaultSemesterSuggestion());
+    if (entered === null) return;
+    label = entered.trim() || ('封存 ' + todayStr());
+  }
+  const nS = data.students.length;
+  const nE = data.events.filter(isStudentLinkedEvent).length;
+  const msg = '將封存本學期「' + label + '」（' + nS + ' 位學生、' + nE + ' 項相關時間表），然後開始新學期。\n\n學生、更表與相關訪視會保留在封存中，可在設定 → 資料管理檢視或匯出。主題、工作時間、設定與未指定學生的時間表項目會留在本學期。\n\n確定封存？';
+  if (!confirm(msg)) return;
+  if (!Array.isArray(data.archives)) data.archives = [];
+  data.archives.push({
+    id: Date.now().toString(),
+    label: label,
+    archivedAt: new Date().toISOString(),
+    students: JSON.parse(JSON.stringify(data.students)),
+    events: JSON.parse(JSON.stringify(data.events.filter(isStudentLinkedEvent)))
+  });
+  data.students = [];
+  data.events = data.events.filter(e => !isStudentLinkedEvent(e));
+  data.semesterLabel = '';
+  studentFilter = 'all';
+  studentSearchQuery = '';
+  save();
+  renderStudents();
+  if (typeof renderSchedule === 'function') renderSchedule();
+  if (typeof renderRoster === 'function') renderRoster();
+  renderArchivesList();
+  updateStorageStatus();
+  alert('已封存「' + label + '」。現在可以新增本學期學生。');
+}
+
+function renderArchivesList() {
+  const el = document.getElementById('archives-list');
+  if (!el) return;
+  const list = Array.isArray(data.archives) ? data.archives : [];
+  if (!list.length) {
+    el.innerHTML = '<p class="hint">尚未封存任何學期。</p>';
+    return;
+  }
+  el.innerHTML = list.slice().reverse().map(a => {
+    const when = a.archivedAt ? formatDateTimeHKT(a.archivedAt) : '';
+    return `<div class="archive-item">
+      <h4>${esc(a.label || '未命名學期')}</h4>
+      <p class="hint" style="margin-top:0;">${when ? '封存於 ' + esc(when) + '（香港時間） · ' : ''}${a.students.length} 位學生、${(a.events || []).length} 項時間表</p>
+      <div class="archive-actions">
+        <button type="button" class="btn secondary" onclick="openArchiveReview('${esc(a.id)}')">檢視</button>
+        <button type="button" class="btn secondary" onclick="exportArchive('${esc(a.id)}')">匯出此學期</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openArchiveReview(id) {
+  const arch = (data.archives || []).find(a => String(a.id) === String(id));
+  if (!arch) return;
+  reviewingArchiveId = arch.id;
+  document.getElementById('archiveModalTitle').textContent = arch.label || '封存學期';
+  const when = arch.archivedAt ? formatDateTimeHKT(arch.archivedAt) : '';
+  document.getElementById('archiveModalHint').textContent = (when ? '封存於 ' + when + '（香港時間）。' : '') + '以下為當時的學生名單，只供查閱，不會改動本學期資料。';
+  const body = document.getElementById('archiveModalBody');
+  if (!arch.students.length) body.innerHTML = '<div class="empty">此學期沒有學生。</div>';
+  else {
+    body.innerHTML = arch.students.map(s => {
+      return '<div class="student-item" style="background:var(--input-bg);border:1px solid var(--border);border-radius:14px;padding:14px;margin:0 0 10px;"><div class="meta">' + studentTitleHtml(s) + studentMetaHtml(s) + '</div></div>';
+    }).join('');
+  }
+  document.getElementById('archiveModal').classList.add('show');
+}
+
+function exportCurrentArchive() {
+  if (reviewingArchiveId) exportArchive(reviewingArchiveId);
+}
+
+function exportArchive(id) {
+  const arch = (data.archives || []).find(a => String(a.id) === String(id));
+  if (!arch) return;
+  const payload = {
+    nurseScheduleArchive: true,
+    archive: arch
+  };
+  const safe = String(arch.label || '學期').replace(/[\\/:*?"<>|]/g, '_');
+  const filename = 'nurse_schedule_archive_' + safe + '_' + todayStr() + '.json';
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  shareOrDownload(blob, filename).catch(err => {
+    alert('無法匯出此學期：' + (err && err.message ? err.message : err));
+  });
+}
+
+async function exportFinishedSummaries() {
+  const list = (data.students || []).filter(isInternshipFinished);
+  if (!list.length) return alert('目前沒有實習已完的學生。');
+  if (!confirm('將依序匯出 ' + list.length + ' 位實習已完學生的總結圖片。每次可分享或儲存後，再繼續下一位。若中途取消，已匯出的不會撤回。\n\n確定開始？')) return;
+  let done = 0;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    try {
+      const canvas = drawStudentSummaryCanvas(collectStudentSummary(s));
+      lastSummaryCanvas = canvas;
+      lastSummaryName = s.name;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) {
+        alert('無法產生「' + s.name + '」的總結圖片。');
+        continue;
+      }
+      const result = await shareOrDownload(blob, summaryFileBase() + '.png');
+      if (result === 'aborted') {
+        alert('已停止匯出。已完成 ' + done + ' / ' + list.length + '。');
+        return;
+      }
+      done += 1;
+    } catch (err) {
+      alert('匯出「' + s.name + '」時發生問題：' + (err && err.message ? err.message : err));
+      return;
+    }
+  }
+  alert('已匯出 ' + done + ' 份實習總結。');
+}
+
 function exportData() {
   let json = null;
   if (storageLoadError) {
@@ -3964,7 +4865,9 @@ function exportData() {
   if (json == null) json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
   const filename = 'nurse_schedule_backup_' + todayStr() + '.json';
-  shareOrDownload(blob, filename).catch(err => {
+  shareOrDownload(blob, filename).then(result => {
+    if (result && result !== 'aborted') markBackupExported();
+  }).catch(err => {
     alert('無法匯出備份：' + (err && err.message ? err.message : err));
   });
 }
@@ -3978,12 +4881,31 @@ function importData(e) {
     try {
       const parsed = JSON.parse(reader.result);
       if (!isDataRecord(parsed)) return alert('檔案格式錯誤：請使用本工具「匯出備份」產生的 JSON 檔。');
+      if (parsed.nurseScheduleArchive && parsed.archive) {
+        const arch = normalizeArchive(parsed.archive);
+        if (!arch) return alert('封存檔格式錯誤。');
+        if (!Array.isArray(data.archives)) data.archives = [];
+        if (data.archives.some(a => a.id === arch.id)) arch.id = Date.now().toString();
+        if (!confirm('將把「' + arch.label + '」（' + arch.students.length + ' 位學生）加入已封存學期，不會取代你目前的本學期資料。確定？')) return;
+        if (storageLoadError) {
+          alert('目前載入資料時發生問題，為免覆蓋原有資料，沒有匯入。請先嘗試匯出備份。');
+          return;
+        }
+        data.archives.push(arch);
+        save();
+        renderArchivesList();
+        updateStorageStatus();
+        alert('已加入封存學期「' + arch.label + '」。');
+        return;
+      }
       const incS = Array.isArray(parsed.students) ? parsed.students.length : 0;
       const incE = Array.isArray(parsed.events) ? parsed.events.length : 0;
+      const incA = Array.isArray(parsed.archives) ? parsed.archives.length : 0;
       const curS = Array.isArray(data.students) ? data.students.length : 0;
       const curE = Array.isArray(data.events) ? data.events.length : 0;
+      const curA = Array.isArray(data.archives) ? data.archives.length : 0;
       if (hasUserData(data) || storageLoadError) {
-        const msg = '匯入會取代這部手機上現有的資料（目前 ' + curS + ' 位學生、' + curE + ' 項時間表）。\n備份檔有 ' + incS + ' 位學生、' + incE + ' 項時間表。\n確定匯入？';
+        const msg = '匯入會取代這部手機上現有的資料（目前 ' + curS + ' 位學生、' + curE + ' 項時間表' + (curA ? '、' + curA + ' 個已封存學期' : '') + '）。\n備份檔有 ' + incS + ' 位學生、' + incE + ' 項時間表' + (incA ? '、' + incA + ' 個已封存學期' : '') + '。\n確定匯入？';
         if (!confirm(msg)) return;
       }
       storageLoadError = false;
@@ -4015,10 +4937,17 @@ try {
   renderThemePicker();
   renderWeeklyRuleCheckToggle();
   renderShiftDefaultsEditor();
+  renderWorkHoursEditor();
+  renderArchivesList();
   applySettingsSectionState();
   bindRosterGestures();
+  updateUndoButton();
+  showFirstOpenTip();
+  updateBackupReminder();
   const dateInput = document.getElementById('eDate');
   if (dateInput) dateInput.value = todayStr();
+  const startInput = document.getElementById('eStart');
+  if (startInput && !startInput.value) startInput.value = workStart();
   console.log('App loaded');
 } catch (err) {
   alert('程式載入錯誤：' + err.message);

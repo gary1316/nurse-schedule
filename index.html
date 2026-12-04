@@ -382,8 +382,38 @@ header h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.02em; }
   padding: 8px 10px;
 }
 .semester-field { margin: 4px 0 8px; }
-.semester-switcher { margin: 4px 0 10px; }
-.semester-switcher select { margin-bottom: 4px; }
+.students-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.students-title-row h3 {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.semester-switcher {
+  flex: 0 1 12.5em;
+  width: auto;
+  max-width: min(58%, 13.5em);
+  min-width: 7.25em;
+  margin: 0;
+}
+.semester-switcher[hidden] { display: none !important; }
+.semester-switcher select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 10px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
 .archive-view-banner {
   background: var(--primary-soft);
   border: 1px solid var(--primary);
@@ -1142,13 +1172,13 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 <div id="view-students" class="container">
   <div class="card">
-    <h3 id="students-heading">本學期學生</h3>
-    <div id="semester-switcher" class="semester-switcher" hidden>
-      <label for="semesterSelect">選擇學期</label>
-      <select id="semesterSelect" onchange="onSemesterSelectChange()" aria-label="選擇要查看的學期">
-        <option value="">本學期</option>
-      </select>
-      <p class="hint" id="semester-switcher-hint">可選擇本學期，或已封存的學期查看過往學生。</p>
+    <div class="students-title-row">
+      <h3 id="students-heading">本學期學生</h3>
+      <div id="semester-switcher" class="semester-switcher" hidden>
+        <select id="semesterSelect" onchange="onSemesterSelectChange()" aria-label="選擇學期">
+          <option value="">本學期</option>
+        </select>
+      </div>
     </div>
     <div id="semester-current-field" class="semester-field">
       <label for="semesterLabelInput" id="semesterLabelCaption">學期名稱</label>

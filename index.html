@@ -382,6 +382,23 @@ header h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.02em; }
   padding: 8px 10px;
 }
 .semester-field { margin: 4px 0 8px; }
+.semester-switcher { margin: 4px 0 10px; }
+.semester-switcher select { margin-bottom: 4px; }
+.archive-view-banner {
+  background: var(--primary-soft);
+  border: 1px solid var(--primary);
+  color: var(--primary-dark);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+}
+.archive-view-banner h4 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: var(--primary-dark);
+}
+.archive-view-banner .hint { color: var(--primary-dark); margin: 0 0 8px; }
+.archive-view-banner .btn { margin-top: 4px; }
 .reminder-banner, .first-open-tip {
   border-radius: 16px;
 }
@@ -1125,10 +1142,22 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 <div id="view-students" class="container">
   <div class="card">
-    <h3>本學期學生</h3>
-    <div class="semester-field">
-      <label for="semesterLabelInput">學期名稱</label>
+    <h3 id="students-heading">本學期學生</h3>
+    <div id="semester-switcher" class="semester-switcher" hidden>
+      <label for="semesterSelect">選擇學期</label>
+      <select id="semesterSelect" onchange="onSemesterSelectChange()" aria-label="選擇要查看的學期">
+        <option value="">本學期</option>
+      </select>
+      <p class="hint" id="semester-switcher-hint">可選擇本學期，或已封存的學期查看過往學生。</p>
+    </div>
+    <div id="semester-current-field" class="semester-field">
+      <label for="semesterLabelInput" id="semesterLabelCaption">學期名稱</label>
       <input type="text" id="semesterLabelInput" placeholder="例如：2026 上學期" autocomplete="off" onchange="saveSemesterLabel()" onblur="saveSemesterLabel()">
+    </div>
+    <div id="archive-view-banner" class="archive-view-banner" hidden>
+      <h4 id="archive-view-title">已封存學期</h4>
+      <p class="hint" id="archive-view-text">這是已封存的學生名單，只供查閱，不會改動本學期資料。</p>
+      <button type="button" class="btn" onclick="goToCurrentSemester()">返回本學期</button>
     </div>
     <div id="backup-reminder" class="rule-panel warn reminder-banner" hidden>
       <p class="hint" id="backup-reminder-text" style="margin-top:0;"></p>
@@ -1153,8 +1182,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
       </div>
     </div>
     <div id="student-list"></div>
-    <button class="btn" onclick="openStudentModal()">+ 新增學生</button>
+    <button type="button" class="btn" id="addStudentBtn" onclick="openStudentModal()">+ 新增學生</button>
     <button type="button" class="btn secondary" id="exportFinishedBtn" hidden onclick="exportFinishedSummaries()">匯出實習已完總結…</button>
+    <button type="button" class="btn secondary" id="exportViewedArchiveBtn" hidden onclick="exportViewedArchive()">匯出此學期…</button>
     <button type="button" class="btn secondary" id="archiveSemesterBtn" hidden onclick="confirmArchiveSemester()">封存本學期／開始新學期…</button>
     <div class="delete-student-wrap" id="deleteAllStudentsWrap" hidden>
       <button type="button" class="clear-shift-link" id="deleteAllStudentsBtn" onclick="confirmDeleteAllStudents()">全部刪除學生…</button>
@@ -1227,7 +1257,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
     <div id="archives-wrap">
       <h4 style="margin:16px 0 6px;font-size:0.95rem;">已封存學期</h4>
-      <p class="hint">封存後的學期會留在這裏，可隨時檢視或匯出，不會被新學期覆寫。</p>
+      <p class="hint">要查看過往學生，請到「學生」頁上方的「選擇學期」。這裏可以匯出已封存學期，資料不會被新學期覆寫。</p>
       <div id="archives-list"></div>
     </div>
     </div>
@@ -1848,6 +1878,7 @@ const DEFAULT_ACTIVITY_TYPES = [
 let studentFilter = 'all';
 let studentSearchQuery = '';
 let reviewingArchiveId = '';
+let viewingArchiveId = '';
 let shiftHistoryPushed = false;
 
 function parseHm(t) {
@@ -1971,8 +2002,125 @@ function studentMetaHtml(s) {
   }).join('') + '</div>';
 }
 
+
+function archiveDateYmd(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-CA', { timeZone: HK_TZ });
+}
+
+function archiveDisplayLabel(arch) {
+  if (!arch) return '未命名學期';
+  const name = String(arch.label || '').trim();
+  if (name) return name;
+  const ymd = archiveDateYmd(arch.archivedAt);
+  return ymd ? ('封存於 ' + ymd) : '未命名學期';
+}
+
+function currentSemesterOptionLabel() {
+  const name = String(data.semesterLabel || '').trim();
+  return name ? ('本學期（' + name + '）') : '本學期';
+}
+
+function getViewedArchive() {
+  if (!viewingArchiveId) return null;
+  const arch = (data.archives || []).find(a => String(a.id) === String(viewingArchiveId));
+  if (!arch) {
+    viewingArchiveId = '';
+    return null;
+  }
+  return arch;
+}
+
+function isViewingArchive() {
+  return !!getViewedArchive();
+}
+
+function getViewedStudents() {
+  const arch = getViewedArchive();
+  return arch ? (arch.students || []) : (data.students || []);
+}
+
+function getViewedEvents() {
+  const arch = getViewedArchive();
+  return arch ? (arch.events || []) : (data.events || []);
+}
+
+function ensureCurrentSemesterWritable(action) {
+  if (!isViewingArchive()) return true;
+  alert('現在正在查看已封存學期，只供查閱，不會改動本學期資料。請先按「返回本學期」，才可' + (action || '更改學生資料') + '。');
+  return false;
+}
+
+function goToCurrentSemester() {
+  viewingArchiveId = '';
+  studentFilter = 'all';
+  studentSearchQuery = '';
+  renderStudents();
+}
+
+function viewArchiveOnStudentPage(id) {
+  const arch = (data.archives || []).find(a => String(a.id) === String(id));
+  if (!arch) return alert('找不到這個已封存學期。');
+  viewingArchiveId = arch.id;
+  reviewingArchiveId = arch.id;
+  studentFilter = 'all';
+  studentSearchQuery = '';
+  switchTab('students');
+}
+
+function onSemesterSelectChange() {
+  const el = document.getElementById('semesterSelect');
+  const id = el ? el.value : '';
+  if (!id) goToCurrentSemester();
+  else viewArchiveOnStudentPage(id);
+}
+
+function exportViewedArchive() {
+  const arch = getViewedArchive();
+  if (!arch) return;
+  exportArchive(arch.id);
+}
+
+function renderSemesterSwitcher() {
+  const switcher = document.getElementById('semester-switcher');
+  const select = document.getElementById('semesterSelect');
+  const nameField = document.getElementById('semester-current-field');
+  const banner = document.getElementById('archive-view-banner');
+  const heading = document.getElementById('students-heading');
+  const caption = document.getElementById('semesterLabelCaption');
+  const archives = Array.isArray(data.archives) ? data.archives : [];
+  const arch = getViewedArchive();
+  const viewing = !!arch;
+
+  if (switcher) switcher.hidden = archives.length === 0;
+  if (select && archives.length) {
+    const opts = ['<option value="">' + esc(currentSemesterOptionLabel()) + '</option>'];
+    archives.slice().reverse().forEach(a => {
+      opts.push('<option value="' + esc(a.id) + '">' + esc(archiveDisplayLabel(a)) + '</option>');
+    });
+    select.innerHTML = opts.join('');
+    select.value = viewing ? String(arch.id) : '';
+  }
+  if (nameField) nameField.hidden = viewing;
+  if (caption) caption.textContent = archives.length ? '本學期名稱' : '學期名稱';
+  if (heading) heading.textContent = viewing ? '已封存學期' : '本學期學生';
+  if (banner) {
+    banner.hidden = !viewing;
+    if (viewing) {
+      const title = document.getElementById('archive-view-title');
+      const textEl = document.getElementById('archive-view-text');
+      if (title) title.textContent = '已封存學期 · ' + archiveDisplayLabel(arch);
+      if (textEl) textEl.textContent = '正在查看「' + archiveDisplayLabel(arch) + '」的學生名單，只供查閱，不會改動本學期資料。可匯出此學期或實習總結。';
+    }
+  }
+  const view = document.getElementById('view-students');
+  if (view) view.classList.toggle('archive-mode', viewing);
+}
+
 function getVisibleStudents() {
-  let list = (data.students || []).slice();
+  let list = getViewedStudents().slice();
   if (studentFilter === 'finished') list = list.filter(isInternshipFinished);
   const q = (studentSearchQuery || '').trim().toLowerCase();
   if (q) {
@@ -1997,6 +2145,8 @@ function getVisibleStudents() {
 }
 
 function syncStudentToolbar() {
+  renderSemesterSwitcher();
+  const viewing = isViewingArchive();
   const search = document.getElementById('studentSearch');
   if (search && search.value !== studentSearchQuery) search.value = studentSearchQuery;
   const sortEl = document.getElementById('studentSort');
@@ -2007,10 +2157,17 @@ function syncStudentToolbar() {
   if (doneBtn) doneBtn.classList.toggle('active', studentFilter === 'finished');
   const labelEl = document.getElementById('semesterLabelInput');
   if (labelEl && document.activeElement !== labelEl) labelEl.value = data.semesterLabel || '';
+  const addBtn = document.getElementById('addStudentBtn');
+  if (addBtn) addBtn.hidden = viewing;
   const archBtn = document.getElementById('archiveSemesterBtn');
-  if (archBtn) archBtn.hidden = !((data.students || []).length);
+  if (archBtn) archBtn.hidden = viewing || !((data.students || []).length);
+  const viewed = getViewedStudents();
   const finBtn = document.getElementById('exportFinishedBtn');
-  if (finBtn) finBtn.hidden = !((data.students || []).some(isInternshipFinished));
+  if (finBtn) finBtn.hidden = !viewed.some(isInternshipFinished);
+  const expArchBtn = document.getElementById('exportViewedArchiveBtn');
+  if (expArchBtn) expArchBtn.hidden = !viewing;
+  const delWrap = document.getElementById('deleteAllStudentsWrap');
+  if (delWrap) delWrap.hidden = viewing || !((data.students || []).length);
 }
 
 function onStudentSearch() {
@@ -2033,12 +2190,14 @@ function onStudentSortChange() {
 }
 
 function saveSemesterLabel() {
+  if (isViewingArchive()) return;
   const el = document.getElementById('semesterLabelInput');
   if (!el) return;
   const next = el.value.trim();
   if ((data.semesterLabel || '') === next) return;
   data.semesterLabel = next;
   save();
+  renderSemesterSwitcher();
 }
 
 function shiftsEqual(a, b) {
@@ -2259,15 +2418,20 @@ function switchTab(tab) {
 
 function updateDeleteAllStudentsButton() {
   const wrap = document.getElementById('deleteAllStudentsWrap');
-  if (wrap) wrap.hidden = !((data.students || []).length);
+  if (wrap) wrap.hidden = isViewingArchive() || !((data.students || []).length);
 }
 
 function renderStudents() {
   const list = document.getElementById('student-list');
   updateDeleteAllStudentsButton();
   syncStudentToolbar();
-  if (data.students.length === 0) {
-    list.innerHTML = '<div class="empty">尚未新增學生。<span class="empty-guide">請先新增學生，再到時間表排訪視。</span></div>';
+  updateBackupReminder();
+  const viewing = isViewingArchive();
+  const students = getViewedStudents();
+  if (students.length === 0) {
+    list.innerHTML = viewing
+      ? '<div class="empty">此學期沒有學生。</div>'
+      : '<div class="empty">尚未新增學生。<span class="empty-guide">請先新增學生，再到時間表排訪視。</span></div>';
     return;
   }
   const visible = getVisibleStudents();
@@ -2276,6 +2440,11 @@ function renderStudents() {
     return;
   }
   list.innerHTML = visible.map(s => {
+    const actions = viewing
+      ? `<button class="btn${isInternshipFinished(s) ? '' : ' secondary'}" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentSummary('${s.id}')">匯出總結</button>`
+      : `<button class="btn secondary" style="width:auto; padding:6px 12px; margin-top:0;" onclick="editStudent('${s.id}')">編輯</button>
+        <button class="btn secondary" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentRoster('${s.id}')">更表</button>
+        <button class="btn${isInternshipFinished(s) ? '' : ' secondary'}" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentSummary('${s.id}')">匯出總結</button>`;
     return `
     <div class="student-item">
       <div class="meta">
@@ -2283,15 +2452,14 @@ function renderStudents() {
         ${studentMetaHtml(s)}
       </div>
       <div class="student-actions">
-        <button class="btn secondary" style="width:auto; padding:6px 12px; margin-top:0;" onclick="editStudent('${s.id}')">編輯</button>
-        <button class="btn secondary" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentRoster('${s.id}')">更表</button>
-        <button class="btn${isInternshipFinished(s) ? '' : ' secondary'}" style="width:auto; padding:6px 12px; margin-top:0;" onclick="openStudentSummary('${s.id}')">匯出總結</button>
+        ${actions}
       </div>
     </div>`;
   }).join('');
 }
 
 function openStudentModal(id) {
+  if (!ensureCurrentSemesterWritable(id ? '編輯學生' : '新增學生')) return;
   document.getElementById('studentModalTitle').textContent = id ? '編輯學生' : '新增學生';
   document.getElementById('studentId').value = id || '';
   const rosterBtn = document.getElementById('studentRosterBtn');
@@ -2365,6 +2533,7 @@ function studentShiftDayCount(s) {
 }
 
 function confirmDeleteStudent() {
+  if (!ensureCurrentSemesterWritable('刪除學生')) return;
   const id = document.getElementById('studentId').value;
   if (!id) return;
   const s = data.students.find(x => String(x.id) === String(id));
@@ -2378,6 +2547,7 @@ function confirmDeleteStudent() {
 }
 
 function deleteStudent(id) {
+  if (!ensureCurrentSemesterWritable('刪除學生')) return;
   if (!id) return;
   data.students = data.students.filter(s => String(s.id) !== String(id));
   data.events = (data.events || []).filter(e => String(e.studentId) !== String(id));
@@ -2393,6 +2563,7 @@ function isStudentLinkedEvent(e) {
 }
 
 function confirmDeleteAllStudents() {
+  if (!ensureCurrentSemesterWritable('刪除學生')) return;
   const students = data.students || [];
   if (!students.length) return;
   const studentCount = students.length;
@@ -2404,6 +2575,7 @@ function confirmDeleteAllStudents() {
 }
 
 function deleteAllStudents() {
+  if (!ensureCurrentSemesterWritable('刪除學生')) return;
   data.students = [];
   data.events = (data.events || []).filter(e => !isStudentLinkedEvent(e));
   save();
@@ -2414,6 +2586,7 @@ function deleteAllStudents() {
 }
 
 function saveStudent() {
+  if (!ensureCurrentSemesterWritable('新增或儲存學生')) return;
   const id = document.getElementById('studentId').value || Date.now().toString();
   const existing = data.students.find(s => s.id === id) || {};
   const examVal = document.getElementById('sExamResult').value;
@@ -3924,6 +4097,7 @@ function openRosterFromStudent() {
 }
 
 function openStudentRoster(id) {
+  if (!ensureCurrentSemesterWritable('前往更表')) return;
   rosterFocusId = id || null;
   switchTab('roster');
 }
@@ -3962,8 +4136,8 @@ function isInternshipFinished(s) {
   return !!(s && s.endDate && s.endDate <= todayStr());
 }
 
-function collectStudentSummary(s) {
-  const events = (data.events || [])
+function collectStudentSummary(s, eventList) {
+  const events = (eventList || getViewedEvents() || [])
     .filter(e => String(e.studentId) === String(s.id))
     .slice()
     .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.start || '').localeCompare(String(b.start || '')));
@@ -4353,7 +4527,7 @@ function drawStudentSummaryCanvas(summary) {
 }
 
 function openStudentSummary(id) {
-  const s = data.students.find(x => String(x.id) === String(id));
+  const s = getViewedStudents().find(x => String(x.id) === String(id));
   if (!s) return alert('找不到這位學生');
   closeModal('studentModal');
   const summary = collectStudentSummary(s);
@@ -4711,7 +4885,7 @@ function updateBackupReminder() {
   const box = document.getElementById('backup-reminder');
   const textEl = document.getElementById('backup-reminder-text');
   if (!box) return;
-  const show = shouldShowBackupReminder();
+  const show = !isViewingArchive() && shouldShowBackupReminder();
   box.hidden = !show;
   if (show && textEl) {
     textEl.textContent = data.lastExportAt
@@ -4735,6 +4909,7 @@ function snoozeBackupReminder() {
 }
 
 function confirmArchiveSemester() {
+  if (!ensureCurrentSemesterWritable('封存學期')) return;
   if (!(data.students || []).length) return alert('目前沒有學生可封存。');
   let label = (data.semesterLabel || '').trim();
   if (!label) {
@@ -4744,7 +4919,7 @@ function confirmArchiveSemester() {
   }
   const nS = data.students.length;
   const nE = data.events.filter(isStudentLinkedEvent).length;
-  const msg = '將封存本學期「' + label + '」（' + nS + ' 位學生、' + nE + ' 項相關時間表），然後開始新學期。\n\n學生、更表與相關訪視會保留在封存中，可在設定 → 資料管理檢視或匯出。主題、工作時間、設定與未指定學生的時間表項目會留在本學期。\n\n確定封存？';
+  const msg = '將封存本學期「' + label + '」（' + nS + ' 位學生、' + nE + ' 項相關時間表），然後開始新學期。\n\n學生、更表與相關訪視會保留在封存中，之後可在「學生」頁上方的「選擇學期」查看或匯出。主題、工作時間、設定與未指定學生的時間表項目會留在本學期。\n\n確定封存？';
   if (!confirm(msg)) return;
   if (!Array.isArray(data.archives)) data.archives = [];
   data.archives.push({
@@ -4765,7 +4940,8 @@ function confirmArchiveSemester() {
   if (typeof renderRoster === 'function') renderRoster();
   renderArchivesList();
   updateStorageStatus();
-  alert('已封存「' + label + '」。現在可以新增本學期學生。');
+  viewingArchiveId = '';
+  alert('已封存「' + label + '」。現在是新的本學期，可在上方「選擇學期」查看剛才封存的學生。');
 }
 
 function renderArchivesList() {
@@ -4773,16 +4949,16 @@ function renderArchivesList() {
   if (!el) return;
   const list = Array.isArray(data.archives) ? data.archives : [];
   if (!list.length) {
-    el.innerHTML = '<p class="hint">尚未封存任何學期。</p>';
+    el.innerHTML = '<p class="hint">尚未封存任何學期。封存後可在「學生」頁上方選擇查看。</p>';
     return;
   }
   el.innerHTML = list.slice().reverse().map(a => {
     const when = a.archivedAt ? formatDateTimeHKT(a.archivedAt) : '';
     return `<div class="archive-item">
-      <h4>${esc(a.label || '未命名學期')}</h4>
+      <h4>${esc(archiveDisplayLabel(a))}</h4>
       <p class="hint" style="margin-top:0;">${when ? '封存於 ' + esc(when) + '（香港時間） · ' : ''}${a.students.length} 位學生、${(a.events || []).length} 項時間表</p>
       <div class="archive-actions">
-        <button type="button" class="btn secondary" onclick="openArchiveReview('${esc(a.id)}')">檢視</button>
+        <button type="button" class="btn secondary" onclick="viewArchiveOnStudentPage('${esc(a.id)}')">在學生頁查看</button>
         <button type="button" class="btn secondary" onclick="exportArchive('${esc(a.id)}')">匯出此學期</button>
       </div>
     </div>`;
@@ -4817,7 +4993,7 @@ function exportArchive(id) {
     nurseScheduleArchive: true,
     archive: arch
   };
-  const safe = String(arch.label || '學期').replace(/[\\/:*?"<>|]/g, '_');
+  const safe = String(archiveDisplayLabel(arch)).replace(/[\\/:*?"<>|]/g, '_');
   const filename = 'nurse_schedule_archive_' + safe + '_' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   shareOrDownload(blob, filename).catch(err => {
@@ -4826,7 +5002,7 @@ function exportArchive(id) {
 }
 
 async function exportFinishedSummaries() {
-  const list = (data.students || []).filter(isInternshipFinished);
+  const list = getViewedStudents().filter(isInternshipFinished);
   if (!list.length) return alert('目前沒有實習已完的學生。');
   if (!confirm('將依序匯出 ' + list.length + ' 位實習已完學生的總結圖片。每次可分享或儲存後，再繼續下一位。若中途取消，已匯出的不會撤回。\n\n確定開始？')) return;
   let done = 0;
@@ -4894,6 +5070,7 @@ function importData(e) {
         data.archives.push(arch);
         save();
         renderArchivesList();
+        renderStudents();
         updateStorageStatus();
         alert('已加入封存學期「' + arch.label + '」。');
         return;

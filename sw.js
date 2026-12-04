@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v24-ux-workflow';
+const CACHE = 'nurse-schedule-v25-semester-switcher';
 const ASSETS = [
   './',
   './index.html',

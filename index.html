@@ -382,6 +382,7 @@ header h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.02em; }
   padding: 8px 10px;
 }
 .semester-field { margin: 4px 0 8px; }
+#startSemesterBtn { margin-top: 8px; }
 .students-title-row {
   display: flex;
   align-items: center;
@@ -1181,8 +1182,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
       </div>
     </div>
     <div id="semester-current-field" class="semester-field">
-      <label for="semesterLabelInput" id="semesterLabelCaption">學期名稱</label>
+      <label for="semesterLabelInput" id="semesterLabelCaption">本學期名稱</label>
       <input type="text" id="semesterLabelInput" placeholder="例如：2026 上學期" autocomplete="off" onchange="saveSemesterLabel()" onblur="saveSemesterLabel()">
+      <p class="hint" id="semester-name-hint" style="margin-top:0;">可在此更改本學期名稱。若要封存舊班並開新班，請按「開始新學期」。</p>
     </div>
     <div id="archive-view-banner" class="archive-view-banner" hidden>
       <h4 id="archive-view-title">已封存學期</h4>
@@ -1213,9 +1215,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     </div>
     <div id="student-list"></div>
     <button type="button" class="btn" id="addStudentBtn" onclick="openStudentModal()">+ 新增學生</button>
+    <button type="button" class="btn secondary" id="startSemesterBtn" onclick="openStartSemesterModal()">開始新學期…</button>
     <button type="button" class="btn secondary" id="exportFinishedBtn" hidden onclick="exportFinishedSummaries()">匯出實習已完總結…</button>
     <button type="button" class="btn secondary" id="exportViewedArchiveBtn" hidden onclick="exportViewedArchive()">匯出此學期…</button>
-    <button type="button" class="btn secondary" id="archiveSemesterBtn" hidden onclick="confirmArchiveSemester()">封存本學期／開始新學期…</button>
     <div class="delete-student-wrap" id="deleteAllStudentsWrap" hidden>
       <button type="button" class="clear-shift-link" id="deleteAllStudentsBtn" onclick="confirmDeleteAllStudents()">全部刪除學生…</button>
     </div>
@@ -1287,7 +1289,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
     <div id="archives-wrap">
       <h4 style="margin:16px 0 6px;font-size:0.95rem;">已封存學期</h4>
-      <p class="hint">要查看過往學生，請到「學生」頁上方的「選擇學期」。這裏可以匯出已封存學期，資料不會被新學期覆寫。</p>
+      <p class="hint">要查看過往學生，請到「學生」頁上方的「選擇學期」。這裏可以匯出已封存學期。開始新學期時，有學生的舊學期會先封存，資料不會被覆寫。</p>
       <div id="archives-list"></div>
     </div>
     </div>
@@ -1528,6 +1530,19 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     </div>
     <button class="btn" onclick="exportSummaryPng()">儲存圖片</button>
     <button class="btn secondary" onclick="exportSummaryPdf()">儲存 PDF</button>
+  </div>
+</div>
+
+<!-- 開始新學期 Modal -->
+<div id="startSemesterModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal('startSemesterModal')">&times;</span>
+    <h2 id="startSemesterModalTitle">開始新學期</h2>
+    <p class="hint" id="startSemesterModalHint">請輸入新學期名稱，再新增該學期的學生。</p>
+    <label for="newSemesterName">新學期名稱</label>
+    <input type="text" id="newSemesterName" placeholder="例如：2026 上學期" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmStartSemester();}">
+    <button type="button" class="btn" onclick="confirmStartSemester()">確定</button>
+    <button type="button" class="btn secondary" onclick="closeModal('startSemesterModal')">取消</button>
   </div>
 </div>
 
@@ -2134,7 +2149,7 @@ function renderSemesterSwitcher() {
     select.value = viewing ? String(arch.id) : '';
   }
   if (nameField) nameField.hidden = viewing;
-  if (caption) caption.textContent = archives.length ? '本學期名稱' : '學期名稱';
+  if (caption) caption.textContent = '本學期名稱';
   if (heading) heading.textContent = viewing ? '已封存學期' : '本學期學生';
   if (banner) {
     banner.hidden = !viewing;
@@ -2189,8 +2204,10 @@ function syncStudentToolbar() {
   if (labelEl && document.activeElement !== labelEl) labelEl.value = data.semesterLabel || '';
   const addBtn = document.getElementById('addStudentBtn');
   if (addBtn) addBtn.hidden = viewing;
-  const archBtn = document.getElementById('archiveSemesterBtn');
-  if (archBtn) archBtn.hidden = viewing || !((data.students || []).length);
+  const startBtn = document.getElementById('startSemesterBtn');
+  if (startBtn) startBtn.hidden = viewing;
+  const nameHint = document.getElementById('semester-name-hint');
+  if (nameHint) nameHint.hidden = viewing;
   const viewed = getViewedStudents();
   const finBtn = document.getElementById('exportFinishedBtn');
   if (finBtn) finBtn.hidden = !viewed.some(isInternshipFinished);
@@ -2461,7 +2478,7 @@ function renderStudents() {
   if (students.length === 0) {
     list.innerHTML = viewing
       ? '<div class="empty">此學期沒有學生。</div>'
-      : '<div class="empty">尚未新增學生。<span class="empty-guide">請先新增學生，再到時間表排訪視。</span></div>';
+      : '<div class="empty">尚未新增學生。<span class="empty-guide">請先按「開始新學期」輸入名稱，再新增學生；之後再到時間表排訪視。</span></div>';
     return;
   }
   const visible = getVisibleStudents();
@@ -4938,40 +4955,95 @@ function snoozeBackupReminder() {
   updateBackupReminder();
 }
 
-function confirmArchiveSemester() {
-  if (!ensureCurrentSemesterWritable('封存學期')) return;
-  if (!(data.students || []).length) return alert('目前沒有學生可封存。');
-  let label = (data.semesterLabel || '').trim();
-  if (!label) {
-    const entered = prompt('請為此學期輸入名稱，方便之後分辨（例如：' + defaultSemesterSuggestion() + '）。', defaultSemesterSuggestion());
-    if (entered === null) return;
-    label = entered.trim() || ('封存 ' + todayStr());
+function currentSemesterHasStudents() {
+  return Array.isArray(data.students) && data.students.length > 0;
+}
+
+function currentLinkedEventCount() {
+  return (data.events || []).filter(isStudentLinkedEvent).length;
+}
+
+function openStartSemesterModal() {
+  if (!ensureCurrentSemesterWritable('開始新學期')) return;
+  const title = document.getElementById('startSemesterModalTitle');
+  const hint = document.getElementById('startSemesterModalHint');
+  const input = document.getElementById('newSemesterName');
+  const hasStudents = currentSemesterHasStudents();
+  const currentName = String(data.semesterLabel || '').trim();
+  if (title) title.textContent = '開始新學期';
+  if (hint) {
+    if (hasStudents) {
+      hint.textContent = '請先輸入新學期名稱。確定後會先封存目前學期「' + (currentName || '未命名學期') + '」（' + data.students.length + ' 位學生），然後清空名單，再讓你輸入新學生。';
+    } else if (currentName) {
+      hint.textContent = '目前沒有學生。輸入新名稱後會直接套用到本學期，不會另外產生空白封存。';
+    } else {
+      hint.textContent = '請輸入本學期名稱，再新增學生。第一次開始不用封存。';
+    }
   }
-  const nS = data.students.length;
-  const nE = data.events.filter(isStudentLinkedEvent).length;
-  const msg = '將封存本學期「' + label + '」（' + nS + ' 位學生、' + nE + ' 項相關時間表），然後開始新學期。\n\n學生、更表與相關訪視會保留在封存中，之後可在「學生」頁上方的「選擇學期」查看或匯出。主題、工作時間、設定與未指定學生的時間表項目會留在本學期。\n\n確定封存？';
-  if (!confirm(msg)) return;
-  if (!Array.isArray(data.archives)) data.archives = [];
-  data.archives.push({
-    id: Date.now().toString(),
-    label: label,
-    archivedAt: new Date().toISOString(),
-    students: JSON.parse(JSON.stringify(data.students)),
-    events: JSON.parse(JSON.stringify(data.events.filter(isStudentLinkedEvent)))
-  });
-  data.students = [];
-  data.events = data.events.filter(e => !isStudentLinkedEvent(e));
-  data.semesterLabel = '';
+  if (input) {
+    input.value = hasStudents ? defaultSemesterSuggestion() : (currentName || defaultSemesterSuggestion());
+    setTimeout(function() {
+      input.focus();
+      input.select();
+    }, 50);
+  }
+  document.getElementById('startSemesterModal').classList.add('show');
+}
+
+function confirmStartSemester() {
+  if (!ensureCurrentSemesterWritable('開始新學期')) return;
+  const input = document.getElementById('newSemesterName');
+  let newName = input ? input.value.trim() : '';
+  if (!newName) {
+    alert('請先輸入新學期名稱。');
+    if (input) input.focus();
+    return;
+  }
+  const hasStudents = currentSemesterHasStudents();
+  const currentName = String(data.semesterLabel || '').trim();
+  const nS = hasStudents ? data.students.length : 0;
+  const nE = hasStudents ? currentLinkedEventCount() : 0;
+
+  if (hasStudents) {
+    const msg = '將封存目前學期「' + (currentName || '未命名學期') + '」（' + nS + ' 位學生、' + nE + ' 項相關時間表），然後開始「' + newName + '」。\n\n舊學生、更表與相關訪視會留在封存中，可在「學生」頁上方的「選擇學期」查看或匯出。主題、工作時間、設定與未指定學生的時間表項目會留在本學期。\n\n確定開始新學期？';
+    if (!confirm(msg)) return;
+    if (!Array.isArray(data.archives)) data.archives = [];
+    data.archives.push({
+      id: Date.now().toString(),
+      label: currentName || ('封存 ' + todayStr()),
+      archivedAt: new Date().toISOString(),
+      students: JSON.parse(JSON.stringify(data.students)),
+      events: JSON.parse(JSON.stringify(data.events.filter(isStudentLinkedEvent)))
+    });
+    data.students = [];
+    data.events = data.events.filter(e => !isStudentLinkedEvent(e));
+  } else if (currentName === newName) {
+    closeModal('startSemesterModal');
+    alert('本學期名稱已是「' + newName + '」。現在可以新增學生。');
+    return;
+  }
+
+  data.semesterLabel = newName;
   studentFilter = 'all';
   studentSearchQuery = '';
+  viewingArchiveId = '';
   save();
+  closeModal('startSemesterModal');
   renderStudents();
   if (typeof renderSchedule === 'function') renderSchedule();
   if (typeof renderRoster === 'function') renderRoster();
   renderArchivesList();
   updateStorageStatus();
-  viewingArchiveId = '';
-  alert('已封存「' + label + '」。現在是新的本學期，可在上方「選擇學期」查看剛才封存的學生。');
+  if (hasStudents) {
+    alert('已封存「' + (currentName || '未命名學期') + '」，並開始「' + newName + '」。現在可以新增本學期學生。');
+  } else {
+    alert('已開始「' + newName + '」。現在可以新增學生。');
+  }
+}
+
+function confirmArchiveSemester() {
+  // 兼容舊按鈕／舊呼叫：改為開始新學期流程
+  openStartSemesterModal();
 }
 
 function renderArchivesList() {
@@ -4979,7 +5051,7 @@ function renderArchivesList() {
   if (!el) return;
   const list = Array.isArray(data.archives) ? data.archives : [];
   if (!list.length) {
-    el.innerHTML = '<p class="hint">尚未封存任何學期。封存後可在「學生」頁上方選擇查看。</p>';
+    el.innerHTML = '<p class="hint">尚未封存任何學期。開始新學期並封存舊班後，可在「學生」頁上方選擇查看。</p>';
     return;
   }
   el.innerHTML = list.slice().reverse().map(a => {

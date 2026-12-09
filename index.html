@@ -382,6 +382,24 @@ header h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.02em; }
   padding: 8px 10px;
 }
 .semester-field { margin: 4px 0 8px; }
+
+.delete-semester-wrap { text-align: center; margin: 2px 0 6px; }
+.delete-semester-wrap .clear-shift-link { color: var(--text-muted); }
+.btn:disabled, .btn[disabled] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.clear-all-wrap {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.clear-all-list {
+  margin: 6px 0 10px;
+  padding-left: 18px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
 #startSemesterBtn { margin-top: 8px; }
 .students-title-row {
   display: flex;
@@ -1191,6 +1209,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
       <p class="hint" id="archive-view-text">這是已封存的學生名單，只供查閱，不會改動本學期資料。</p>
       <button type="button" class="btn" onclick="goToCurrentSemester()">返回本學期</button>
     </div>
+    <div class="delete-semester-wrap" id="deleteSemesterWrap" hidden>
+      <button type="button" class="clear-shift-link" id="deleteSemesterBtn" onclick="confirmDeleteViewedSemester()">刪除此學期…</button>
+    </div>
     <div id="backup-reminder" class="rule-panel warn reminder-banner" hidden>
       <p class="hint" id="backup-reminder-text" style="margin-top:0;"></p>
       <div class="reminder-actions">
@@ -1287,6 +1308,10 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <button class="btn" onclick="exportData()">匯出備份</button>
     <button class="btn secondary" onclick="document.getElementById('importFile').click()">匯入備份</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    <div class="clear-all-wrap">
+      <button type="button" class="btn danger" onclick="openClearAllModal()">清除所有資料…</button>
+      <p class="hint">會清除這部手機上的全部資料。建議先匯出備份；清除後只有備份檔可以還原。</p>
+    </div>
     <div id="archives-wrap">
       <h4 style="margin:16px 0 6px;font-size:0.95rem;">已封存學期</h4>
       <p class="hint">要查看過往學生，請到「學生」頁上方的「選擇學期」。這裏可以匯出已封存學期。開始新學期時，有學生的舊學期會先封存，資料不會被覆寫。</p>
@@ -1543,6 +1568,28 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <input type="text" id="newSemesterName" placeholder="例如：2026 上學期" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmStartSemester();}">
     <button type="button" class="btn" onclick="confirmStartSemester()">確定</button>
     <button type="button" class="btn secondary" onclick="closeModal('startSemesterModal')">取消</button>
+  </div>
+</div>
+
+<!-- 清除所有資料 Modal -->
+<div id="clearAllModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal('clearAllModal')">&times;</span>
+    <h2>清除所有資料</h2>
+    <p class="hint">這會永久刪除這部手機上的：</p>
+    <ul class="clear-all-list">
+      <li>本學期學生、更表與相關時間表</li>
+      <li>已封存學期</li>
+      <li>沒有指定學生的時間表項目</li>
+      <li>學期名稱，以及主題、工作時間等設定</li>
+      <li>這部手機上的本機備份副本</li>
+    </ul>
+    <p class="hint">清除後無法從這部手機復原。只有事先「匯出備份」的檔案可以還原。建議先匯出備份。</p>
+    <button type="button" class="btn secondary" onclick="exportData()">先匯出備份</button>
+    <label for="clearAllPhrase">請輸入「清除所有資料」以確認</label>
+    <input type="text" id="clearAllPhrase" placeholder="清除所有資料" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="updateClearAllConfirmState()">
+    <button type="button" class="btn danger" id="clearAllConfirmBtn" onclick="confirmClearAllData()" disabled>清除所有資料</button>
+    <button type="button" class="btn secondary" onclick="closeModal('clearAllModal')">取消</button>
   </div>
 </div>
 
@@ -2215,6 +2262,7 @@ function syncStudentToolbar() {
   if (expArchBtn) expArchBtn.hidden = !viewing;
   const delWrap = document.getElementById('deleteAllStudentsWrap');
   if (delWrap) delWrap.hidden = viewing || !((data.students || []).length);
+  updateDeleteSemesterButton();
 }
 
 function onStudentSearch() {
@@ -5044,6 +5092,139 @@ function confirmStartSemester() {
 function confirmArchiveSemester() {
   // 兼容舊按鈕／舊呼叫：改為開始新學期流程
   openStartSemesterModal();
+}
+
+
+function cohortShiftDayCount(students) {
+  return (students || []).reduce((n, s) => n + studentShiftDayCount(s), 0);
+}
+
+function currentSemesterDisplayName() {
+  const name = String(data.semesterLabel || '').trim();
+  return name || '未命名學期';
+}
+
+function currentSemesterHasDeletableContent() {
+  const hasStudents = Array.isArray(data.students) && data.students.length > 0;
+  const hasName = String(data.semesterLabel || '').trim() !== '';
+  return hasStudents || hasName;
+}
+
+function updateDeleteSemesterButton() {
+  const wrap = document.getElementById('deleteSemesterWrap');
+  const btn = document.getElementById('deleteSemesterBtn');
+  if (!wrap) return;
+  const arch = getViewedArchive();
+  const show = arch ? true : currentSemesterHasDeletableContent();
+  wrap.hidden = !show;
+  if (btn) btn.textContent = arch ? '刪除此學期…' : '刪除本學期…';
+}
+
+function confirmDeleteViewedSemester() {
+  if (storageLoadError) {
+    alert('目前載入資料時發生問題，為免覆蓋原有資料，沒有刪除。請先到設定 → 資料管理匯出備份。');
+    return;
+  }
+  const arch = getViewedArchive();
+  if (arch) {
+    const students = arch.students || [];
+    const shiftCount = cohortShiftDayCount(students);
+    const eventCount = (arch.events || []).length;
+    const label = archiveDisplayLabel(arch);
+    const msg = '確定刪除已封存學期「' + label + '」？此操作不能復原。\n\n將會刪除：\n· ' + students.length + ' 位學生\n· 這些學生的更表（' + shiftCount + ' 日）\n· 此學期保存的時間表項目（' + eventCount + ' 項）\n\n本學期和其他已封存學期不會更改。';
+    if (!confirm(msg)) return;
+    data.archives = (data.archives || []).filter(a => String(a.id) !== String(arch.id));
+    if (String(viewingArchiveId) === String(arch.id)) viewingArchiveId = '';
+    if (String(reviewingArchiveId) === String(arch.id)) reviewingArchiveId = '';
+    save();
+    renderStudents();
+    renderArchivesList();
+    updateStorageStatus();
+    alert('已刪除已封存學期「' + label + '」。');
+    return;
+  }
+
+  if (!currentSemesterHasDeletableContent()) {
+    alert('本學期沒有可刪除的學生或名稱。');
+    return;
+  }
+  const students = data.students || [];
+  const shiftCount = cohortShiftDayCount(students);
+  const eventCount = (data.events || []).filter(isStudentLinkedEvent).length;
+  const label = currentSemesterDisplayName();
+  const unlinked = (data.events || []).filter(e => !isStudentLinkedEvent(e)).length;
+  const keepNote = unlinked
+    ? '沒有指定學生的時間表項目（' + unlinked + ' 項）會保留。'
+    : '沒有指定學生的時間表項目會保留。';
+  const msg = '確定刪除本學期「' + label + '」？此操作不能復原。\n\n將會刪除：\n· ' + students.length + ' 位學生\n· 這些學生的更表（' + shiftCount + ' 日）\n· 時間表中與這些學生有關的項目（' + eventCount + ' 項）\n· 本學期名稱\n\n已封存學期不會刪除。' + keepNote;
+  if (!confirm(msg)) return;
+  data.students = [];
+  data.events = (data.events || []).filter(e => !isStudentLinkedEvent(e));
+  data.semesterLabel = '';
+  history = [];
+  if (typeof updateUndoButton === 'function') updateUndoButton();
+  studentFilter = 'all';
+  studentSearchQuery = '';
+  save();
+  renderStudents();
+  if (typeof renderSchedule === 'function') renderSchedule();
+  if (typeof renderRoster === 'function') renderRoster();
+  updateStorageStatus();
+  alert('已刪除本學期「' + label + '」。已封存學期仍保留。');
+}
+
+const CLEAR_ALL_PHRASE = '清除所有資料';
+
+function openClearAllModal() {
+  const input = document.getElementById('clearAllPhrase');
+  if (input) input.value = '';
+  updateClearAllConfirmState();
+  const modal = document.getElementById('clearAllModal');
+  if (modal) modal.classList.add('show');
+}
+
+function updateClearAllConfirmState() {
+  const input = document.getElementById('clearAllPhrase');
+  const btn = document.getElementById('clearAllConfirmBtn');
+  if (!btn) return;
+  const typed = input ? input.value.trim() : '';
+  btn.disabled = typed !== CLEAR_ALL_PHRASE;
+}
+
+function confirmClearAllData() {
+  const input = document.getElementById('clearAllPhrase');
+  const typed = input ? input.value.trim() : '';
+  if (typed !== CLEAR_ALL_PHRASE) {
+    alert('請先輸入「清除所有資料」。');
+    return;
+  }
+  if (storageLoadError) {
+    alert('目前載入資料時發生問題，為免誤刪，沒有清除。請先到設定 → 資料管理匯出備份。');
+    return;
+  }
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_BACKUP_KEY);
+  } catch (e) {
+    alert('無法清除儲存的資料。' + (e && e.message ? '（' + e.message + '）' : ''));
+    return;
+  }
+  data = {
+    students: [],
+    events: [],
+    weekOffset: 0,
+    activityTypes: null,
+    theme: 'pink',
+    rosterSpan: 1,
+    weeklyRuleMinTwice: true,
+    weeklyRuleOncePerDay: true
+  };
+  viewingArchiveId = '';
+  reviewingArchiveId = '';
+  history = [];
+  studentFilter = 'all';
+  studentSearchQuery = '';
+  location.reload();
 }
 
 function renderArchivesList() {

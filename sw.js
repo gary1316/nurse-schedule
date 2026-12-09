@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v27-start-semester';
+const CACHE = 'nurse-schedule-v28-delete-semester-clear-all';
 const ASSETS = [
   './',
   './index.html',

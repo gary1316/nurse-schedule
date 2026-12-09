@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v31-hide-schedule-search';
+const CACHE = 'nurse-schedule-v32-picker-short-label';
 const ASSETS = [
   './',
   './index.html',

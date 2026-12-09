@@ -3037,6 +3037,16 @@ function renderEventStudentPicker() {
   box.innerHTML = html;
 }
 
+function pickerItemLabel(label, groupLabel) {
+  const raw = String(label || '').trim();
+  const group = String(groupLabel || '').trim();
+  if (!group) return raw;
+  const escaped = group.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^' + escaped + '\\s*[·•\\-–—:]\\s*', 'i');
+  const stripped = raw.replace(re, '').trim();
+  return stripped || raw;
+}
+
 function renderEventTypePicker() {
   const box = document.getElementById('eTypePicker');
   const hidden = document.getElementById('eType');
@@ -3061,7 +3071,7 @@ function renderEventTypePicker() {
     html += items.map(at => {
       const on = String(at.id) === String(selected);
       const tid = String(at.id).replace(/'/g, '');
-      return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="selectEventActivityType('${tid}')">${esc(at.label)}</button>`;
+      return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="selectEventActivityType('${tid}')">${esc(pickerItemLabel(at.label, g.label))}</button>`;
     }).join('');
   });
   box.innerHTML = html;

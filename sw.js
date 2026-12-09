@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v30-import-semester';
+const CACHE = 'nurse-schedule-v31-hide-schedule-search';
 const ASSETS = [
   './',
   './index.html',

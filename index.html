@@ -1478,12 +1478,10 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <input type="date" id="eDate" onchange="updateDutyHint()">
     <label>學生（可選）</label>
     <input type="hidden" id="eStudent" value="">
-    <input type="search" id="eStudentSearch" class="picker-search" placeholder="搜尋學生姓名、學號、醫院…" oninput="renderEventStudentPicker()" autocomplete="off">
     <div id="eStudentPicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇學生"></div>
     <div id="dutyHint" class="duty-hint"></div>
     <label>活動項目</label>
     <input type="hidden" id="eType" value="">
-    <input type="search" id="eTypeSearch" class="picker-search" placeholder="搜尋活動項目…" oninput="renderEventTypePicker()" autocomplete="off">
     <div id="eTypePicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇活動項目"></div>
     <div id="typeDetails"></div>
     <div class="form-row">

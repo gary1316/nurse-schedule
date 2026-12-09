@@ -383,7 +383,7 @@ header h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.02em; }
 }
 .semester-field { margin: 4px 0 8px; }
 
-.delete-semester-wrap { text-align: center; margin: 2px 0 6px; }
+.delete-semester-wrap { text-align: center; margin-top: 8px; }
 .delete-semester-wrap .clear-shift-link { color: var(--text-muted); }
 .btn:disabled, .btn[disabled] {
   opacity: 0.45;
@@ -1209,9 +1209,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
       <p class="hint" id="archive-view-text">這是已封存的學生名單，只供查閱，不會改動本學期資料。</p>
       <button type="button" class="btn" onclick="goToCurrentSemester()">返回本學期</button>
     </div>
-    <div class="delete-semester-wrap" id="deleteSemesterWrap" hidden>
-      <button type="button" class="clear-shift-link" id="deleteSemesterBtn" onclick="confirmDeleteViewedSemester()">刪除此學期…</button>
-    </div>
     <div id="backup-reminder" class="rule-panel warn reminder-banner" hidden>
       <p class="hint" id="backup-reminder-text" style="margin-top:0;"></p>
       <div class="reminder-actions">
@@ -1239,8 +1236,13 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <button type="button" class="btn secondary" id="startSemesterBtn" onclick="openStartSemesterModal()">開始新學期…</button>
     <button type="button" class="btn secondary" id="exportFinishedBtn" hidden onclick="exportFinishedSummaries()">匯出實習已完總結…</button>
     <button type="button" class="btn secondary" id="exportViewedArchiveBtn" hidden onclick="exportViewedArchive()">匯出此學期…</button>
+    <button type="button" class="btn secondary" id="importSemesterBtn" onclick="document.getElementById('importSemesterFile').click()">匯入學期…</button>
+    <input type="file" id="importSemesterFile" accept=".json,application/json" style="display:none" onchange="importSemesterFile(event)">
     <div class="delete-student-wrap" id="deleteAllStudentsWrap" hidden>
       <button type="button" class="clear-shift-link" id="deleteAllStudentsBtn" onclick="confirmDeleteAllStudents()">全部刪除學生…</button>
+    </div>
+    <div class="delete-semester-wrap" id="deleteSemesterWrap" hidden>
+      <button type="button" class="clear-shift-link" id="deleteSemesterBtn" onclick="confirmDeleteViewedSemester()">刪除此學期…</button>
     </div>
   </div>
 </div>
@@ -5312,6 +5314,62 @@ async function exportFinishedSummaries() {
     }
   }
   alert('已匯出 ' + done + ' 份實習總結。');
+}
+
+
+function importSemesterFile(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      let text = String(reader.result || '');
+      if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+      const parsed = JSON.parse(text);
+      if (!isDataRecord(parsed)) {
+        alert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
+        return;
+      }
+      if (!(parsed.nurseScheduleArchive && parsed.archive)) {
+        if (Array.isArray(parsed.students) || Array.isArray(parsed.archives) || Array.isArray(parsed.events)) {
+          alert('這是整份備份檔，不是單一個學期。請到「設定」→「資料管理」按「匯入備份」。');
+          return;
+        }
+        alert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
+        return;
+      }
+      const arch = normalizeArchive(parsed.archive);
+      if (!arch) {
+        alert('學期檔格式錯誤。');
+        return;
+      }
+      if (storageLoadError) {
+        alert('目前載入資料時發生問題，為免覆蓋原有資料，沒有匯入。請先到設定 → 資料管理匯出備份。');
+        return;
+      }
+      if (!Array.isArray(data.archives)) data.archives = [];
+      if (data.archives.some(a => String(a.id) === String(arch.id))) {
+        arch.id = 'arch_' + Date.now().toString() + '_' + Math.random().toString(36).slice(2, 7);
+      }
+      const label = archiveDisplayLabel(arch);
+      const n = Array.isArray(arch.students) ? arch.students.length : 0;
+      if (!confirm('將把「' + label + '」（' + n + ' 位學生）加入已封存學期，不會取代你目前的本學期資料。確定匯入？')) return;
+      data.archives.push(arch);
+      if (save() === false) {
+        data.archives = data.archives.filter(a => a !== arch);
+        return;
+      }
+      renderArchivesList();
+      viewArchiveOnStudentPage(arch.id);
+      updateStorageStatus();
+      alert('已匯入學期「' + label + '」。可在學生頁右上方的學期選單切換。');
+    } catch (err) {
+      alert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
+    }
+  };
+  reader.onerror = () => alert('無法讀取這個檔案。');
+  reader.readAsText(file);
 }
 
 function exportData() {

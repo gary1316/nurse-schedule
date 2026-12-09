@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v32-picker-short-label';
+const CACHE = 'nurse-schedule-v33-sticky-modal-close';
 const ASSETS = [
   './',
   './index.html',

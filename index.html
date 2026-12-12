@@ -1201,6 +1201,20 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .toggle-switch input[type="checkbox"]:focus-visible + .toggle-track {
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
+.form-error{display:none;background:var(--danger-bg);border:1px solid #ef9a9a;color:var(--danger);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.92rem;line-height:1.5;white-space:pre-line}
+.form-error.show{display:block}
+.form-ok{display:none;background:#f1f8f4;border:1px solid #81c784;color:#1b5e20;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.92rem;line-height:1.5;white-space:pre-line}
+[data-theme="dark"] .form-ok{background:#1e2a20;color:#a5d6a7}
+.form-ok.show{display:block}
+#app-toast{position:fixed;left:16px;right:16px;bottom:24px;z-index:10000;background:#3a2430;color:#fff;border-radius:14px;padding:13px 16px;font-size:.95rem;line-height:1.45;box-shadow:0 8px 28px rgba(0,0,0,.28);display:none;white-space:pre-line}
+#app-toast.show{display:block}
+.progress-lines{margin-top:6px;font-size:.86rem;line-height:1.55;color:var(--text-muted)}
+.progress-lines strong{color:var(--text)}
+.schedule-tools{display:flex;gap:8px;align-items:center;margin:8px 0}
+.schedule-tools input[type="search"]{flex:1;min-width:0}
+.schedule-tools label{display:flex;gap:5px;align-items:center;font-size:.88rem;white-space:nowrap}
+.csv-preview{font-size:.9rem;line-height:1.55;margin-top:10px;white-space:pre-line}
+select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12px;background:var(--input-bg);color:var(--text);font-size:1rem;margin:4px 0 12px}
 </style>
 </head>
 <body>
@@ -1208,6 +1222,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 <header>
   <h1>護士老師排程工具</h1>
 </header>
+<div id="app-toast" role="status" aria-live="polite"></div>
 
 <div id="first-open-tip" class="container" hidden>
   <div class="card first-open-tip">
@@ -1266,6 +1281,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
         </select>
       </div>
     </div>
+    <div id="student-deadlines"></div>
     <div id="student-list"></div>
     <button type="button" class="btn" id="addStudentBtn" onclick="openStudentModal()">+ 新增學生</button>
     <button type="button" class="btn secondary" id="startSemesterBtn" onclick="openStartSemesterModal()">開始新學期…</button>
@@ -1297,6 +1313,11 @@ input[type="time"]::-webkit-calendar-picker-indicator {
       </div>
     </div>
     <button type="button" class="btn secondary week-extra" onclick="copyPrevWeekTimetable()">複製上一週時間表</button>
+    <button type="button" class="btn secondary week-extra" onclick="exportWeekIcs()">匯出本週行事曆 (.ics)</button>
+    <div class="schedule-tools">
+      <input type="search" id="scheduleSearch" placeholder="搜尋學生或活動…" oninput="onScheduleSearch()" autocomplete="off" aria-label="搜尋時間表">
+      <label><input type="checkbox" id="hideWeekendsToggle" onchange="setHideWeekends(this.checked)"> 隱藏週末</label>
+    </div>
     <div id="schedule-list"></div>
   </div>
   <button class="fab" onclick="openEventModal()">+</button>
@@ -1340,7 +1361,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
       <span class="settings-chevron" aria-hidden="true"></span>
     </button>
     <div class="settings-body" id="settings-body-data">
-    <p class="hint">所有資料只存在這部手機（完全離線），關閉後應仍會保留。請定期按「匯出備份」，把檔案存到「檔案」或雲端。請勿使用無痕／私密模式，也請勿刪除主畫面圖示，否則資料可能會消失。</p>
+    <p class="hint">所有資料只存在這部手機（完全離線），關閉後應仍會保留。請定期按「匯出備份」，把檔案存到「檔案」或雲端。備份檔未加密，含學生資料，請小心存放，不要隨便傳給其他人。請勿使用無痕／私密模式，也請勿刪除主畫面圖示，否則資料可能會消失。</p>
     <p class="hint" id="storage-status"></p>
     <button class="btn" onclick="exportData()">匯出備份</button>
     <button class="btn secondary" onclick="document.getElementById('importFile').click()">匯入備份</button>
@@ -1375,7 +1396,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <p class="hint">兩項規則可分別開啟或關閉。關閉的規則不會在時間表列出不達標學生。根據更表判斷時間是否衝突的提示不受影響。</p>
     <div class="toggle-row">
       <div class="toggle-text">
-        <span class="toggle-name" id="weeklyRuleMinTwiceLabel">每名學生每星期最少出現兩次</span>
+        <span class="toggle-name" id="weeklyRuleMinTwiceLabel">每名學生每星期 Weekly Visit 最少 2 次</span>
         <span class="toggle-state" id="weeklyRuleMinTwiceState">已開啟</span>
       </div>
       <div class="toggle-switch">
@@ -1383,6 +1404,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
         <span class="toggle-track"></span>
       </div>
     </div>
+    <label for="weeklyVisitTargetInput">每星期 Weekly Visit 目標次數（只計 Weekly Visit，考試／Coaching 不計）</label>
+    <input type="number" id="weeklyVisitTargetInput" min="1" max="7" step="1" value="2" onchange="setWeeklyVisitTarget(this.value)">
     <div class="toggle-row">
       <div class="toggle-text">
         <span class="toggle-name" id="weeklyRuleOncePerDayLabel">每名學生同一日最多一次</span>
@@ -1468,15 +1491,22 @@ input[type="time"]::-webkit-calendar-picker-indicator {
         <input type="date" id="sEndDate">
       </div>
     </div>
-    <label id="sExamResultLabel">考試成績</label>
+    <label for="sStartDate">實習開始日期</label>
+    <input type="date" id="sStartDate">
+    <label>考試成績（分科）</label>
     <input type="hidden" id="sExamResult" value="">
-    <div class="choice-grid" id="sExamResultChoices" role="radiogroup" aria-labelledby="sExamResultLabel">
-      <button type="button" class="choice-btn" data-value="" onclick="setStudentExamResult('')" aria-pressed="false">未評</button>
-      <button type="button" class="choice-btn" data-value="PASS" onclick="setStudentExamResult('PASS')" aria-pressed="false">合格</button>
-      <button type="button" class="choice-btn" data-value="FAIL" onclick="setStudentExamResult('FAIL')" aria-pressed="false">不合格</button>
+    <p class="hint" id="sLegacyExamHint" hidden></p>
+    <div class="form-row">
+      <div class="form-col"><label for="sScoreAOM">派藥 AOM</label>
+        <select id="sScoreAOM"><option value="">未評</option><option value="PASS">合格</option><option value="FAIL">不合格</option></select></div>
+      <div class="form-col"><label for="sScoreAT">洗傷口 AT</label>
+        <select id="sScoreAT"><option value="">未評</option><option value="PASS">合格</option><option value="FAIL">不合格</option></select></div>
+      <div class="form-col"><label for="sScoreHFPE">HFPE</label>
+        <select id="sScoreHFPE"><option value="">未評</option><option value="PASS">合格</option><option value="FAIL">不合格</option></select></div>
     </div>
     <label>備註</label>
     <textarea id="sNote" rows="2"></textarea>
+    <div id="studentFormError" class="form-error" role="alert"></div>
     <button class="btn" onclick="saveStudent()">儲存</button>
     <button class="btn secondary" id="studentRosterBtn" style="display:none;" onclick="openRosterFromStudent()">前往填寫更表</button>
     <button class="btn secondary" id="studentSummaryBtn" style="display:none;" onclick="openStudentSummary(document.getElementById('studentId').value)">匯出實習總結</button>
@@ -1511,7 +1541,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <div id="suggestions" style="margin-bottom:12px;"></div>
     <label>日期</label>
     <input type="date" id="eDate" onchange="updateDutyHint()">
-    <label>學生（可選）</label>
+    <label>學生（考試／Coaching／Weekly Visit 必選）</label>
     <input type="hidden" id="eStudent" value="">
     <div id="eStudentPicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇學生"></div>
     <div id="dutyHint" class="duty-hint"></div>
@@ -1519,6 +1549,34 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <input type="hidden" id="eType" value="">
     <div id="eTypePicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇活動項目"></div>
     <div id="typeDetails"></div>
+    <div id="coachingNoWrap" hidden>
+      <label for="eCoachingNo">Coaching 次數</label>
+      <select id="eCoachingNo">
+        <option value="1">Coaching 1（第一次）</option>
+        <option value="2">Coaching 2（第二次）</option>
+      </select>
+      <p class="hint">考兩次 Coaching（mod）先可以考試，系統會自動建議下一次。</p>
+    </div>
+    <label for="eLocation">地點</label>
+    <select id="eLocation">
+      <option value="">自動（跟學生醫院／預設）</option>
+      <option value="QMH">瑪麗醫院 QMH</option>
+      <option value="TWH">東華醫院 TWH</option>
+      <option value="GH">葛量洪醫院 GH</option>
+      <option value="NONE">無地點／網上</option>
+    </select>
+    <div id="meetingKindWrap" hidden>
+      <label for="eMeetingKind">Meeting 類型</label>
+      <select id="eMeetingKind">
+        <option value="">未分</option>
+        <option value="大會">大會</option>
+        <option value="細會">細會</option>
+      </select>
+    </div>
+    <div id="zoomUrlWrap" hidden>
+      <label for="eZoomUrl">Zoom 連結</label>
+      <input type="url" id="eZoomUrl" placeholder="https://…" autocomplete="off">
+    </div>
     <div class="form-row">
       <div class="form-col">
         <label for="eStart">開始時間</label>
@@ -1532,8 +1590,10 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <label for="eDuration">時長（分鐘）</label>
     <input type="number" id="eDuration" value="60" min="15" step="15" onchange="onEventTimeFieldChange('duration')" oninput="onEventTimeFieldChange('duration')">
     <p class="hint end-time-hint" id="eEndHint">結束時間會隨開始與時長更新，亦可直接改結束時間。</p>
-    <label>備註</label>
+    <label id="eNoteLabel">備註</label>
     <textarea id="eNote" rows="2"></textarea>
+    <div id="eventFormError" class="form-error" role="alert"></div>
+    <div id="eventFormWarning" class="form-ok" role="status"></div>
     <button class="btn" onclick="saveEvent()">儲存</button>
     <button class="btn danger" id="deleteEventBtn" style="display:none;" onclick="confirmDeleteFromModal()">刪除此項目</button>
   </div>
@@ -1574,8 +1634,12 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     <button class="btn secondary" onclick="document.getElementById('csvFile').click()">選擇 CSV 檔</button>
     <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" style="display:none" onchange="readCsvFile(event)">
     <label>或在此貼上</label>
-    <textarea id="csvText" rows="8" placeholder="學生,日期,更別,開始,結束"></textarea>
-    <button class="btn" onclick="importRosterCsv()">匯入</button>
+    <textarea id="csvText" rows="8" placeholder="學生,日期,更別,開始,結束" oninput="resetCsvPreview()"></textarea>
+    <div id="csvPreview" class="csv-preview"></div>
+    <div id="csvFormError" class="form-error" role="alert"></div>
+    <div id="csvFormOk" class="form-ok" role="status"></div>
+    <button class="btn secondary" onclick="importRosterCsv()">預覽匯入</button>
+    <button class="btn" id="csvConfirmBtn" onclick="confirmCsvImport()" disabled>確認匯入</button>
   </div>
 </div>
 
@@ -1759,24 +1823,43 @@ function normalizeExamResult(s) {
   return migrateExamScoresToResult(s.examScores);
 }
 
+function normalizeExamScores(s) {
+  const out = { AOM: '', AT: '', HFPE: '' };
+  const raw = s && s.examScores;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    LEGACY_EXAM_KEYS.forEach(k => {
+      const v = raw[k];
+      const r = (v && typeof v === 'object') ? v.result : v;
+      if (r === 'PASS' || r === 'FAIL') out[k] = r;
+    });
+  }
+  return out;
+}
+
 function normalizeStudent(s) {
   if (!s || typeof s !== 'object') return s;
   s.ward = s.ward || '';
   s.studentNo = s.studentNo || '';
-  if (s.examResult === 'PASS' || s.examResult === 'FAIL' || s.examResult === '') {
-    /* already migrated or newly saved */
-  } else {
+  s.startDate = typeof s.startDate === 'string' ? s.startDate : '';
+  s.endDate = typeof s.endDate === 'string' ? s.endDate : (s.endDate || '');
+  // 分科成績：保留舊 examScores 內容；舊版只有整體 examResult 時亦保留，不遺失。
+  s.examScores = normalizeExamScores(s);
+  if (!(s.examResult === 'PASS' || s.examResult === 'FAIL' || s.examResult === '')) {
     s.examResult = migrateExamScoresToResult(s.examScores);
   }
-  delete s.examScores;
   if (!s.shifts || typeof s.shifts !== 'object' || Array.isArray(s.shifts)) s.shifts = {};
   return s;
 }
 
 function examSummary(s) {
-  const r = s && (s.examResult === 'PASS' || s.examResult === 'FAIL') ? s.examResult : '';
-  if (r === 'PASS') return '合格';
-  if (r === 'FAIL') return '不合格';
+  if (!s) return '';
+  const scores = normalizeExamScores(s);
+  const parts = LEGACY_EXAM_KEYS.filter(k => scores[k])
+    .map(k => k + ' ' + (scores[k] === 'PASS' ? '合格' : '不合格'));
+  if (parts.length) return parts.join('、');
+  const r = (s.examResult === 'PASS' || s.examResult === 'FAIL') ? s.examResult : '';
+  if (r === 'PASS') return '合格（舊記錄，未分科）';
+  if (r === 'FAIL') return '不合格（舊記錄，未分科）';
   return '';
 }
 
@@ -1833,18 +1916,30 @@ function studentEventsInWeek(studentId, dateStrs) {
 }
 
 function isStudentActiveInWeek(student, dateStrs) {
+  if (student.startDate && student.startDate > dateStrs[dateStrs.length - 1]) return false;
   if (!student.endDate) return true;
   return student.endDate >= dateStrs[0];
+}
+
+function weeklyVisitTarget() {
+  const n = parseInt(data.weeklyVisitTarget, 10);
+  return (n >= 1 && n <= 7) ? n : 2;
+}
+
+function isVisitEvent(e) {
+  return eventKind(e).type === 'visit';
 }
 
 function checkWeeklyRules(days) {
   const dateStrs = weekDateStrs(days);
   const students = data.students.filter(s => isStudentActiveInWeek(s, dateStrs));
+  const target = weeklyVisitTarget();
   const short = [];
   const dailyDup = [];
   students.forEach(s => {
     const evs = studentEventsInWeek(s.id, dateStrs);
-    if (evs.length < 2) short.push({ student: s, count: evs.length, needed: 2 - evs.length });
+    const visitCount = evs.filter(isVisitEvent).length;
+    if (visitCount < target) short.push({ student: s, count: visitCount, needed: target - visitCount, target });
     const byDate = {};
     evs.forEach(e => {
       if (!byDate[e.date]) byDate[e.date] = 0;
@@ -2002,6 +2097,275 @@ const DEFAULT_ACTIVITY_TYPES = [
   { id: 'office', label: 'Office 入 Data', type: 'office', sub: '', duration: 45, priority: 4, color: '#6d4c41' }
 ];
 
+const HOSPITAL_CODES = ['QMH', 'TWH', 'GH'];
+const EXAM_SUBS = ['AOM', 'AT', 'HFPE'];
+
+let toastTimer = null;
+function showToast(msg, ms) {
+  const el = document.getElementById('app-toast');
+  if (!el) { alert(msg); return; }
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms || 4200);
+}
+function showFormError(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) { if (msg) alert(msg); return; }
+  el.textContent = msg || '';
+  el.classList.toggle('show', !!msg);
+  if (msg && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// 由活動類型或舊活動推斷 {type, sub}，舊資料沒有新欄位也可運作。
+function activityKindOf(at) {
+  if (!at) return { type: '', sub: '' };
+  let type = at.type || '';
+  let sub = at.sub || '';
+  const id = String(at.id || '');
+  const label = String(at.label || '');
+  if (!type) {
+    const m = id.match(/^(exam|coach|coaching|visit|travel|lab|meeting|zoom|office)[_-]?(.*)$/i);
+    if (m) { type = m[1].toLowerCase() === 'coach' ? 'coaching' : m[1].toLowerCase(); sub = (m[2] || '').toUpperCase(); }
+    else if (/考試/.test(label)) type = 'exam';
+    else if (/coaching/i.test(label)) type = 'coaching';
+    else if (/weekly\s*visit/i.test(label)) type = 'visit';
+    else if (/交通/.test(label)) type = 'travel';
+    else if (/zoom/i.test(label)) type = 'zoom';
+    else if (/meeting/i.test(label)) type = 'meeting';
+    else if (/office/i.test(label)) type = 'office';
+    else if (/lab/i.test(label)) type = 'lab';
+  }
+  if (type === 'coach') type = 'coaching';
+  if (!sub && (type === 'exam' || type === 'coaching')) {
+    const hay = (id + ' ' + label).toUpperCase();
+    sub = EXAM_SUBS.find(k => hay.includes(k)) || '';
+  }
+  return { type, sub };
+}
+
+function eventKind(ev) {
+  if (!ev) return { type: '', sub: '' };
+  const at = (data.activityTypes || []).find(a => String(a.id) === String(ev.type))
+    || (ev.typeLabel ? (data.activityTypes || []).find(a => a.label === ev.typeLabel) : null);
+  if (at) return activityKindOf(at);
+  return activityKindOf({ id: ev.type, label: ev.typeLabel });
+}
+
+function kindLabel(kind) {
+  const subName = { AOM: '派藥 AOM', AT: '洗傷口 AT', HFPE: 'HFPE' }[kind.sub] || kind.sub;
+  if (kind.type === 'exam') return '考試' + (subName ? ' · ' + subName : '');
+  if (kind.type === 'coaching') return 'Coaching' + (subName ? ' · ' + subName : '');
+  if (kind.type === 'visit') return 'Weekly Visit';
+  return kind.type || '活動';
+}
+
+// 同一學生同一類型的 Coaching，按日期排序並編號：
+// 有 coachingNo 的用原編號；舊活動沒有編號時按日期順序補第 1、2 次。
+function coachingList(studentId, sub, excludeId, eventList) {
+  const list = (eventList || data.events || [])
+    .filter(e => String(e.studentId) === String(studentId)
+      && String(e.id) !== String(excludeId == null ? '' : excludeId)
+      && eventKind(e).type === 'coaching' && eventKind(e).sub === sub)
+    .map(e => Object.assign({}, e))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
+  const used = new Set();
+  list.forEach(e => {
+    const n = parseInt(e.coachingNo, 10);
+    e._assignedNo = (n === 1 || n === 2) ? n : null;
+    if (e._assignedNo) used.add(e._assignedNo);
+  });
+  let next = 1;
+  list.forEach(e => {
+    if (e._assignedNo) return;
+    while (used.has(next)) next++;
+    e._assignedNo = next;
+    used.add(next);
+  });
+  return list;
+}
+
+function nextCoachingNo(studentId, sub, excludeId) {
+  if (!studentId || !sub) return 1;
+  const used = new Set(coachingList(studentId, sub, excludeId).map(e => e._assignedNo));
+  if (!used.has(1)) return 1;
+  if (!used.has(2)) return 2;
+  return 2;
+}
+
+function studentProgress(studentId, eventList) {
+  const events = eventList || data.events || [];
+  return EXAM_SUBS.map(sub => {
+    const coaches = coachingList(studentId, sub, null, events);
+    const byNo = {};
+    coaches.forEach(e => { if (!byNo[e._assignedNo]) byNo[e._assignedNo] = e; });
+    const exams = events
+      .filter(e => String(e.studentId) === String(studentId) && eventKind(e).type === 'exam' && eventKind(e).sub === sub)
+      .slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
+    return { sub, coaching1: byNo[1] || null, coaching2: byNo[2] || null, exam: exams[0] || null };
+  });
+}
+
+function eventLocation(ev) {
+  if (!ev) return null;
+  const loc = String(ev.location || '').trim().toUpperCase();
+  if (HOSPITAL_CODES.includes(loc)) return loc;
+  if (loc === 'NONE') return null;
+  const kind = eventKind(ev);
+  if (kind.type === 'office') return 'GH';
+  if (kind.type === 'exam' || kind.type === 'coaching' || kind.type === 'visit') {
+    const stu = (data.students || []).find(s => String(s.id) === String(ev.studentId));
+    return (stu && HOSPITAL_CODES.includes(stu.hospital)) ? stu.hospital : null;
+  }
+  return null;
+}
+
+// 核心驗證：儲存、建議、衝突顯示共用同一套規則。回傳 {errors, warnings}
+function validateEventRules(event, excludeId) {
+  const errors = [];
+  const warnings = [];
+  const kind = eventKind(event);
+  const start = parseHm(event.start);
+  const duration = parseInt(event.duration, 10);
+  if (!event.date) errors.push('請選擇日期。');
+  if (start == null) errors.push('請填寫有效的開始時間。');
+  if (!duration || duration <= 0) errors.push('時長須大於 0 分鐘。');
+  if (errors.length) return { errors, warnings };
+  const end = start + duration;
+  const endLabel = minutesToTime(end % (24 * 60));
+
+  if ((kind.type === 'exam' || kind.type === 'coaching' || kind.type === 'visit') && !event.studentId) {
+    errors.push(kindLabel(kind) + ' 必須選擇學生。');
+  }
+  if (kind.type === 'visit' && duration < 15) {
+    errors.push('Weekly Visit 每次最少 15 分鐘（現時 ' + duration + ' 分鐘）。');
+  }
+
+  // 考試 / Coaching 時段規則
+  if ((kind.type === 'exam' || kind.type === 'coaching') && kind.sub === 'AOM') {
+    if (start !== 10 * 60 && start !== 16 * 60) {
+      errors.push(kindLabel(kind) + ' 只可 10:00 或 16:00 開始（現時 ' + event.start + '）。');
+    }
+  }
+  if ((kind.type === 'exam' || kind.type === 'coaching') && kind.sub === 'AT') {
+    if (start < 8 * 60 + 30 || end > 10 * 60 + 30) {
+      errors.push(kindLabel(kind) + ' 須在 08:30–10:30 內完成（現時 ' + event.start + '–' + endLabel + '）。');
+    }
+  }
+  if (kind.type === 'exam' && kind.sub === 'HFPE') {
+    if (![8 * 60 + 30, 9 * 60 + 30, 10 * 60 + 30].includes(start)) {
+      errors.push('考試 · HFPE 只可 08:30、09:30 或 10:30 開始（現時 ' + event.start + '）。');
+    }
+  }
+  if (kind.type === 'coaching' && kind.sub === 'HFPE') {
+    if (start < 8 * 60 + 30 || end > 16 * 60 + 30) {
+      errors.push('Coaching · 畢業試 HFPE 須在 08:30–16:30 內完成（現時 ' + event.start + '–' + endLabel + '）。');
+    }
+  }
+
+  // 老師工時（AOM 考試 16:00 是大綱明文時段，容許但提醒）
+  const isAomExam16 = kind.type === 'exam' && kind.sub === 'AOM' && start === 16 * 60;
+  if (start < workStartMin()) {
+    errors.push('開始時間 ' + event.start + ' 早於你的工作時間 ' + workHoursLabel() + '。');
+  }
+  if (end > workEndMin()) {
+    if (isAomExam16) warnings.push('提醒：AOM 考試 16:00 開始會超出工時至 ' + endLabel + '（工作時間至 ' + workEnd() + '）。');
+    else errors.push('結束時間 ' + endLabel + ' 超出你的工作時間 ' + workHoursLabel() + '。');
+  }
+
+  // Coaching 次序 / 重複 / 考試前置
+  if (kind.type === 'coaching' && event.studentId && kind.sub) {
+    const no = parseInt(event.coachingNo, 10);
+    if (no !== 1 && no !== 2) {
+      errors.push('請選擇這是 Coaching 1 還是 Coaching 2。');
+    } else {
+      const others = coachingList(event.studentId, kind.sub, excludeId != null ? excludeId : event.id);
+      const dup = others.find(e => e._assignedNo === no);
+      if (dup) errors.push('這位學生已排了 ' + kind.sub + ' Coaching ' + no + '（' + dup.date + ' ' + dup.start + '），不可重複排同一次。');
+      if (no === 2) {
+        const first = others.find(e => e._assignedNo === 1);
+        if (first && (first.date > event.date || (first.date === event.date && parseHm(first.start) >= start))) {
+          errors.push(kind.sub + ' Coaching 2 須在 Coaching 1 之後（Coaching 1 是 ' + first.date + ' ' + first.start + '）。');
+        }
+      }
+    }
+  }
+  if (kind.type === 'exam' && event.studentId && kind.sub) {
+    const coaches = coachingList(event.studentId, kind.sub, excludeId != null ? excludeId : event.id)
+      .filter(e => e.date < event.date || (e.date === event.date && parseHm(e.start) < start));
+    const doneNos = new Set(coaches.map(e => e._assignedNo).filter(n => n === 1 || n === 2));
+    if (doneNos.size < 2) {
+      errors.push('排 ' + kind.sub + ' 考試前須先完成兩次 Coaching（mod），現時只排了 ' + doneNos.size + ' 次，尚欠 ' + (2 - doneNos.size) + ' 次。');
+    }
+  }
+
+  // 同日重疊
+  (data.events || []).forEach(e => {
+    if (String(e.id) === String(excludeId != null ? excludeId : event.id) || e.date !== event.date) return;
+    const eStart = parseHm(e.start);
+    if (eStart == null) return;
+    const eEnd = eStart + (parseInt(e.duration, 10) || 60);
+    if (start < eEnd && end > eStart) {
+      errors.push('與「' + (e.typeLabel || e.type) + ' ' + e.start + '–' + minutesToTime(eEnd % (24 * 60)) + '」時間重疊。');
+    }
+  });
+
+  // 學生更別
+  if (event.studentId && event.date) {
+    const shift = getStudentShift(event.studentId, event.date);
+    if (shift && shift.off) {
+      errors.push('學生當日' + (shift.label || '休息') + '，不在更，不可排程。');
+    } else if (shift && shift.start && shift.end && !shiftCoversVisit(shift, event.start, duration)) {
+      errors.push('不在學生更別內（當日更別 ' + shift.start + '–' + shift.end + '，預計 ' + event.start + '–' + endLabel + '）。');
+    }
+  }
+
+  // 跨醫院交通：同日實體地點活動之間須最少 60 分鐘
+  const myLoc = eventLocation(event);
+  if (myLoc) {
+    const physical = (data.events || [])
+      .filter(e => e.date === event.date && String(e.id) !== String(excludeId != null ? excludeId : event.id) && eventLocation(e))
+      .map(e => ({ e, loc: eventLocation(e), s: parseHm(e.start), en: parseHm(e.start) + (parseInt(e.duration, 10) || 60) }))
+      .filter(x => x.s != null)
+      .sort((a, b) => a.s - b.s);
+    const prev = physical.filter(x => x.en <= start).pop();
+    const next = physical.find(x => x.s >= end);
+    if (prev && prev.loc !== myLoc && start - prev.en < 60) {
+      errors.push('由 ' + prev.loc + ' 去 ' + myLoc + ' 需預留 1 小時交通：上一項 ' + minutesToTime(prev.en) + ' 在 ' + prev.loc + ' 結束，這項最早 ' + minutesToTime(prev.en + 60) + ' 才可開始。');
+    }
+    if (next && next.loc !== myLoc && next.s - end < 60) {
+      errors.push('由 ' + myLoc + ' 去 ' + next.loc + ' 需預留 1 小時交通：這項 ' + endLabel + ' 結束，下一項 ' + next.e.start + ' 已在 ' + next.loc + ' 開始，中間不足 1 小時。');
+    }
+  }
+  return { errors, warnings };
+}
+
+// 選了活動後，把預設開始時間調整到合規時段
+function compliantStart(kind, currentStart, duration) {
+  const cur = parseHm(currentStart);
+  if (cur == null) return currentStart;
+  if ((kind.type === 'exam' || kind.type === 'coaching') && kind.sub === 'AOM') {
+    if (cur === 600 || cur === 960) return currentStart;
+    return cur <= 600 ? '10:00' : '16:00';
+  }
+  if ((kind.type === 'exam' || kind.type === 'coaching') && kind.sub === 'AT') {
+    const latest = 630 - (duration || 45);
+    return minutesToTime(Math.min(Math.max(cur, 510), Math.max(510, latest)));
+  }
+  if (kind.type === 'exam' && kind.sub === 'HFPE') {
+    const slots = [510, 570, 630];
+    if (slots.includes(cur)) return currentStart;
+    const next = slots.find(x => x >= cur);
+    return minutesToTime(next != null ? next : 630);
+  }
+  if (kind.type === 'coaching' && kind.sub === 'HFPE') {
+    const latest = 990 - (duration || 90);
+    return minutesToTime(Math.min(Math.max(cur, 510), Math.max(510, latest)));
+  }
+  return currentStart;
+}
+
+
 let studentFilter = 'all';
 let studentSearchQuery = '';
 let reviewingArchiveId = '';
@@ -2111,22 +2475,60 @@ function studentTitleHtml(s) {
     '</div>';
 }
 
-function studentMetaHtml(s) {
+function studentMetaHtml(s, eventList) {
   const metaRows = [];
   const studentNo = (s.studentNo || '').trim();
   const klass = (s.class || '').trim();
   const ward = (s.ward || '').trim();
+  const startDate = (s.startDate || '').trim();
   const endDate = (s.endDate || '').trim();
   const exam = examSummary(s);
   if (studentNo) metaRows.push(['學號', studentNo]);
   if (klass) metaRows.push(['班別', klass]);
   if (ward) metaRows.push(['病房', ward]);
+  if (startDate) metaRows.push(['開始', startDate]);
   if (endDate) metaRows.push(['結束', endDate]);
-  if (exam) metaRows.push(['考試', exam]);
-  if (!metaRows.length) return '';
-  return '<div class="student-meta">' + metaRows.map(function(row) {
-    return '<span class="student-meta-label">' + esc(row[0]) + '</span><span class="student-meta-value">' + esc(row[1]) + '</span>';
-  }).join('') + '</div>';
+  if (exam) metaRows.push(['成績', exam]);
+  let html = '';
+  if (metaRows.length) {
+    html += '<div class="student-meta">' + metaRows.map(function(row) {
+      return '<span class="student-meta-label">' + esc(row[0]) + '</span><span class="student-meta-value">' + esc(row[1]) + '</span>';
+    }).join('') + '</div>';
+  }
+  const fmt = e => e ? (e.date.slice(5) + ' ' + e.start) : '未排';
+  const lines = studentProgress(s.id, eventList || getViewedEvents()).map(pr => {
+    let line = '<strong>' + pr.sub + '</strong> Coaching 1：' + fmt(pr.coaching1)
+      + ' · Coaching 2：' + fmt(pr.coaching2) + ' · 考試：' + fmt(pr.exam);
+    const records = [pr.coaching1, pr.coaching2].filter(e => e && e.note)
+      .map(e => 'Coaching ' + e._assignedNo + ' Record：' + e.note);
+    if (records.length) line += '<br>' + esc(records.join('；'));
+    return line;
+  });
+  html += '<div class="progress-lines">' + lines.join('<br>') + '</div>';
+  return html;
+}
+
+function deadlineWarnings() {
+  const today = todayStr();
+  const limit = toDateStr(new Date(dateFromStr(today).getTime() + 14 * 24 * 60 * 60 * 1000));
+  return (data.students || []).filter(s => s.endDate && s.endDate >= today && s.endDate <= limit)
+    .map(s => {
+      const missing = [];
+      studentProgress(s.id, data.events).forEach(pr => {
+        if (!pr.coaching1) missing.push(pr.sub + ' Coaching 1');
+        if (!pr.coaching2) missing.push(pr.sub + ' Coaching 2');
+        if (!pr.exam) missing.push(pr.sub + ' 考試');
+      });
+      return { student: s, missing };
+    }).filter(x => x.missing.length);
+}
+
+function renderDeadlinePanel() {
+  const items = deadlineWarnings();
+  if (!items.length) return '';
+  return '<div class="rule-panel warn"><h3>實習快完結，尚有未完成</h3><ul class="rule-list">'
+    + items.map(x => '<li><strong>' + esc(x.student.name) + '</strong>（' + esc(x.student.endDate) + ' 完結）：未排 ' + esc(x.missing.join('、')) + '</li>').join('')
+    + '</ul></div>';
 }
 
 
@@ -2398,6 +2800,9 @@ function migrateLoadedData() {
   if (data.lastExportAt && isNaN(new Date(data.lastExportAt).getTime())) data.lastExportAt = '';
   if (typeof data.backupReminderSnoozeUntil !== 'string') data.backupReminderSnoozeUntil = '';
   if (typeof data.installedAt !== 'string' || !data.installedAt) data.installedAt = new Date().toISOString();
+  if (!(parseInt(data.weeklyVisitTarget, 10) >= 1 && parseInt(data.weeklyVisitTarget, 10) <= 7)) data.weeklyVisitTarget = 2;
+  if (typeof data.hideWeekends !== 'boolean') data.hideWeekends = false;
+  if (!['students', 'schedule', 'roster', 'settings'].includes(data.lastTab)) data.lastTab = '';
   if (data.studentSort !== 'name' && data.studentSort !== 'hospital' && data.studentSort !== 'endDate') data.studentSort = 'added';
   applyTheme(data.theme, false);
   updateStorageStatus();
@@ -2525,6 +2930,10 @@ function applySettingsSectionState() {
 }
 
 function switchTab(tab) {
+  if (['students', 'schedule', 'roster', 'settings'].includes(tab) && data.lastTab !== tab) {
+    data.lastTab = tab;
+    if (!storageLoadError) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {} }
+  }
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === tab));
   document.getElementById('view-students').style.display = tab === 'students' ? 'block' : 'none';
   document.getElementById('view-schedule').style.display = tab === 'schedule' ? 'block' : 'none';
@@ -2557,11 +2966,13 @@ function renderStudents() {
   syncStudentToolbar();
   updateBackupReminder();
   const viewing = isViewingArchive();
+  const dl = document.getElementById('student-deadlines');
+  if (dl) dl.innerHTML = viewing ? '' : renderDeadlinePanel();
   const students = getViewedStudents();
   if (students.length === 0) {
     list.innerHTML = viewing
       ? '<div class="empty">此學期沒有學生。</div>'
-      : '<div class="empty">尚未新增學生。<span class="empty-guide">請先按「開始新學期」輸入名稱，再新增學生；之後再到時間表排訪視。</span></div>';
+      : data.semesterLabel ? '<div class="empty">本學期尚未新增學生。<span class="empty-guide">按下面「+ 新增學生」開始，之後再到時間表排訪視。</span></div>' : '<div class="empty">尚未新增學生。<span class="empty-guide">請先按「開始新學期」輸入名稱，再新增學生；之後再到時間表排訪視。</span></div>';
     return;
   }
   const visible = getVisibleStudents();
@@ -2600,9 +3011,10 @@ function openStudentModal(id) {
     document.getElementById('sClass').value = s.class || '';
     setStudentHospital(s.hospital || '');
     document.getElementById('sWard').value = s.ward || '';
+    document.getElementById('sStartDate').value = s.startDate || '';
     document.getElementById('sEndDate').value = s.endDate || '';
     document.getElementById('sNote').value = s.note || '';
-    fillExamResult(s.examResult);
+    fillExamScores(s);
     if (rosterBtn) rosterBtn.style.display = 'block';
     const sumBtn = document.getElementById('studentSummaryBtn');
     if (sumBtn) sumBtn.style.display = 'block';
@@ -2612,13 +3024,15 @@ function openStudentModal(id) {
     document.getElementById('sClass').value = '';
     setStudentHospital('QMH');
     document.getElementById('sWard').value = '';
+    document.getElementById('sStartDate').value = '';
     document.getElementById('sEndDate').value = '';
     document.getElementById('sNote').value = '';
-    fillExamResult('');
+    fillExamScores(null);
     if (rosterBtn) rosterBtn.style.display = 'none';
     const sumBtn = document.getElementById('studentSummaryBtn');
     if (sumBtn) sumBtn.style.display = 'none';
   }
+  showFormError('studentFormError', '');
   const delWrap = document.getElementById('deleteStudentWrap');
   if (delWrap) delWrap.hidden = !(id && data.students.some(x => String(x.id) === String(id)));
   document.getElementById('studentModal').classList.add('show');
@@ -2649,8 +3063,20 @@ function setStudentExamResult(result) {
   updateChoiceGroup('sExamResultChoices', val);
 }
 
-function fillExamResult(result) {
-  setStudentExamResult(result);
+function fillExamScores(s) {
+  const scores = s ? normalizeExamScores(s) : { AOM: '', AT: '', HFPE: '' };
+  LEGACY_EXAM_KEYS.forEach(k => {
+    const el = document.getElementById('sScore' + k);
+    if (el) el.value = scores[k] || '';
+  });
+  const legacy = s && (s.examResult === 'PASS' || s.examResult === 'FAIL') && !LEGACY_EXAM_KEYS.some(k => scores[k]);
+  const hint = document.getElementById('sLegacyExamHint');
+  if (hint) {
+    hint.hidden = !legacy;
+    hint.textContent = legacy ? ('舊記錄整體成績：' + (s.examResult === 'PASS' ? '合格' : '不合格') + '（未分科，會保留；填了分科成績後以分科為準）') : '';
+  }
+  const el = document.getElementById('sExamResult');
+  if (el) el.value = s ? (s.examResult || '') : '';
 }
 
 function studentEventCount(id) {
@@ -2719,7 +3145,12 @@ function saveStudent() {
   if (!ensureCurrentSemesterWritable('新增或儲存學生')) return;
   const id = document.getElementById('studentId').value || Date.now().toString();
   const existing = data.students.find(s => s.id === id) || {};
-  const examVal = document.getElementById('sExamResult').value;
+  const examScores = {};
+  LEGACY_EXAM_KEYS.forEach(k => {
+    const v = document.getElementById('sScore' + k).value;
+    examScores[k] = (v === 'PASS' || v === 'FAIL') ? v : '';
+  });
+  const hasScores = LEGACY_EXAM_KEYS.some(k => examScores[k]);
   const student = Object.assign({}, existing, {
     id,
     name: document.getElementById('sName').value.trim(),
@@ -2727,19 +3158,31 @@ function saveStudent() {
     class: document.getElementById('sClass').value.trim(),
     hospital: document.getElementById('sHospital').value,
     ward: document.getElementById('sWard').value.trim(),
+    startDate: document.getElementById('sStartDate').value,
     endDate: document.getElementById('sEndDate').value,
     note: document.getElementById('sNote').value.trim(),
-    examResult: (examVal === 'PASS' || examVal === 'FAIL') ? examVal : '',
+    examScores,
+    // 有分科成績時整體成績跟分科走；未填分科則保留舊整體成績，不遺失
+    examResult: hasScores ? migrateExamScoresToResult(examScores) : (existing.examResult || ''),
     shifts: existing.shifts && typeof existing.shifts === 'object' ? existing.shifts : {}
   });
-  delete student.examScores;
-  if (!student.name) return alert('請輸入姓名');
+  if (!student.name) {
+    showFormError('studentFormError', '未能儲存：請輸入學生姓名。');
+    document.getElementById('sName').focus();
+    return;
+  }
+  if (student.startDate && student.endDate && student.startDate > student.endDate) {
+    showFormError('studentFormError', '未能儲存：實習開始日期（' + student.startDate + '）不可遲於結束日期（' + student.endDate + '）。');
+    return;
+  }
+  showFormError('studentFormError', '');
   const idx = data.students.findIndex(s => s.id === id);
   if (idx >= 0) data.students[idx] = student;
   else data.students.push(student);
-  save();
+  if (save() === false) return;
   closeModal('studentModal');
   renderStudents();
+  showToast('已儲存學生「' + student.name + '」。');
 }
 
 function getWeekDates(offset = 0) {
@@ -2834,17 +3277,27 @@ function renderSchedule() {
   }
   updateUndoButton();
 
-  let html = '';
+  const hw = document.getElementById('hideWeekendsToggle');
+  if (hw) hw.checked = !!data.hideWeekends;
+  const query = ((document.getElementById('scheduleSearch') || {}).value || '').trim().toLowerCase();
+  let html = renderDeadlinePanel();
   if (!data.students.length) {
     html += '<div class="empty">尚未新增學生。<span class="empty-guide">請先到「學生」頁新增，再到這裏排訪視。</span></div>';
   }
   html += renderRulePanel(days);
   const today = todayStr();
-  days.forEach(day => {
+  days.forEach((day, dayIdx) => {
     const dateStr = toDateStr(day);
     const isToday = dateStr === today;
-    const dayEvents = data.events.filter(e => e.date === dateStr);
-    const freeSlots = getFreeSlots(dayEvents);
+    const allDayEvents = data.events.filter(e => e.date === dateStr);
+    if (data.hideWeekends && dayIdx >= 5 && !allDayEvents.length && !isToday) return;
+    const dayEvents = query ? allDayEvents.filter(e => {
+      const stu = data.students.find(x => String(x.id) === String(e.studentId));
+      return [e.typeLabel, e.type, e.note, e.location, e.meetingKind, stu && stu.name, stu && stu.hospital]
+        .join(' ').toLowerCase().includes(query);
+    }) : allDayEvents;
+    if (query && !dayEvents.length) return;
+    const freeSlots = query ? [] : getFreeSlots(allDayEvents);
     const totalFree = freeSlots.reduce((sum, s) => sum + (s.end - s.start), 0);
 
     // 建立統一時間線項目
@@ -2899,7 +3352,7 @@ function renderSchedule() {
               <div class="info">
                 <div style="font-weight:600;">${esc(e.start)}–${esc(end)}</div>
                 <div style="color:${color}; font-weight:600;">${esc(e.typeLabel || e.type || '')}</div>
-                <small class="note-muted">${esc(formatStudentMeta(stu))}${e.note ? (stu ? ' · ' : '') + esc(e.note) : ''}</small>${conflictNote}
+                <small class="note-muted">${esc(formatStudentMeta(stu))}${eventLocation(e) ? ' · ' + esc(eventLocation(e)) : ''}${e.meetingKind ? ' · ' + esc(e.meetingKind) : ''}${e.coachingNo ? ' · Coaching ' + esc(e.coachingNo) : ''}${e.note ? ' · ' + esc((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note) : ''}</small>${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
               </div>
             </div>
             <span class="swipe-hint" aria-hidden="true">‹</span>
@@ -2927,79 +3380,50 @@ function getSuggestions(startTime, availableMinutes) {
   const freeStart = timeToMinutes(startTime);
   const freeEnd = freeStart + availableMinutes;
   const suggestions = [];
-
-  // Helper: 檢查是否能在 free slot 內放下指定時長，且開始時間落在 preferred 附近或窗口內
-  function canFit(preferredStart, duration, toleranceMin = 30) {
-    const actualStart = Math.max(freeStart, preferredStart - toleranceMin);
-    const actualEnd = actualStart + duration;
-    return actualEnd <= freeEnd && actualStart >= freeStart && (actualStart <= preferredStart + toleranceMin);
+  const exact = (t, dur) => (t >= freeStart && t + dur <= freeEnd) ? t : null;
+  const windowStart = (ws, we, dur) => {
+    const st = Math.max(freeStart, ws);
+    return (st + dur <= Math.min(freeEnd, we)) ? st : null;
+  };
+  // AOM 只可 10:00 / 16:00 開始
+  [600, 960].forEach(t => {
+    const st = exact(t, 90);
+    if (st != null) suggestions.push({ type: 'exam', sub: 'AOM', label: '考試 · 派藥 AOM ' + minutesToTime(st) + '（90分鐘）', duration: 90, priority: 1, start: minutesToTime(st) });
+    const sc = exact(t, 30);
+    if (sc != null) suggestions.push({ type: 'coaching', sub: 'AOM', label: 'Coaching · 派藥 AOM ' + minutesToTime(sc) + '（30分鐘）', duration: 30, priority: 2, start: minutesToTime(sc) });
+  });
+  // AT 須在 08:30–10:30 內完成
+  const atStart = windowStart(510, 630, 45);
+  if (atStart != null) {
+    suggestions.push({ type: 'exam', sub: 'AT', label: '考試 · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 1, start: minutesToTime(atStart) });
+    suggestions.push({ type: 'coaching', sub: 'AT', label: 'Coaching · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 2, start: minutesToTime(atStart) });
   }
-
-  // 考試 AOM 90min — 必須接近 10:00 或 16:00
-  if (availableMinutes >= 90) {
-    if (canFit(timeToMinutes('10:00'), 90, 30) || canFit(timeToMinutes('16:00'), 90, 30)) {
-      suggestions.push({ type: 'exam', sub: 'AOM', label: '考試 · 派藥 AOM（90分鐘）', duration: 90, priority: 1 });
-    }
+  // HFPE 考試只可三個固定開始時間
+  [510, 570, 630].forEach(t => {
+    const st = exact(t, 60);
+    if (st != null) suggestions.push({ type: 'exam', sub: 'HFPE', label: '考試 · HFPE ' + minutesToTime(st) + '（60分鐘）', duration: 60, priority: 1, start: minutesToTime(st) });
+  });
+  const hfpeCoach = windowStart(510, 990, 90);
+  if (hfpeCoach != null) {
+    suggestions.push({ type: 'coaching', sub: 'HFPE', label: 'Coaching · 畢業試 HFPE ' + minutesToTime(hfpeCoach) + '（90分鐘）', duration: 90, priority: 2, start: minutesToTime(hfpeCoach) });
   }
-  // Coaching AOM 30min
-  if (availableMinutes >= 30) {
-    if (canFit(timeToMinutes('10:00'), 30, 45) || canFit(timeToMinutes('16:00'), 30, 45)) {
-      suggestions.push({ type: 'coaching', sub: 'AOM', label: 'Coaching · 派藥 AOM（30分鐘）', duration: 30, priority: 2 });
-    }
-  }
-
-  // AT 45min — 嚴格限 08:30–10:30
-  if (availableMinutes >= 45 && freeStart >= timeToMinutes('08:30') && freeEnd <= timeToMinutes('10:30')) {
-    suggestions.push({ type: 'exam', sub: 'AT', label: '考試 · 洗傷口 AT（45分鐘）', duration: 45, priority: 1 });
-    suggestions.push({ type: 'coaching', sub: 'AT', label: 'Coaching · 洗傷口 AT（45分鐘）', duration: 45, priority: 2 });
-  }
-
-  // 考試 HFPE 60min — 必須完整落在三個窗口之一
-  if (availableMinutes >= 60) {
-    const windows = [
-      [timeToMinutes('08:30'), timeToMinutes('09:30')],
-      [timeToMinutes('09:30'), timeToMinutes('10:30')],
-      [timeToMinutes('10:30'), timeToMinutes('11:30')]
-    ];
-    const fits = windows.some(([ws, we]) => {
-      const possibleStart = Math.max(freeStart, ws);
-      return possibleStart + 60 <= Math.min(freeEnd, we);
-    });
-    if (fits) {
-      suggestions.push({ type: 'exam', sub: 'HFPE', label: '考試 · HFPE（60分鐘）', duration: 60, priority: 1 });
-    }
-  }
-
-  // Coaching HFPE 90min — 較寬鬆
-  if (availableMinutes >= 90 && freeStart >= timeToMinutes('08:30') && freeEnd <= timeToMinutes('16:30')) {
-    suggestions.push({ type: 'coaching', sub: 'HFPE', label: 'Coaching · 畢業試 HFPE（90分鐘）', duration: 90, priority: 2 });
-  }
-
-  // 通用項目（較低優先）
-  if (availableMinutes >= 60) {
-    suggestions.push({ type: 'travel', sub: '', label: '交通時間（60分鐘）', duration: 60, priority: 3 });
-  }
-  if (availableMinutes >= 15) {
-    suggestions.push({ type: 'visit', sub: '', label: 'Weekly Visit（15–30分鐘）', duration: Math.min(30, availableMinutes), priority: 3 });
-  }
+  if (availableMinutes >= 60) suggestions.push({ type: 'travel', sub: '', label: '交通時間（60分鐘）', duration: 60, priority: 3 });
+  if (availableMinutes >= 15) suggestions.push({ type: 'visit', sub: '', label: 'Weekly Visit（' + Math.min(30, availableMinutes) + '分鐘）', duration: Math.min(30, availableMinutes), priority: 3 });
   if (availableMinutes >= 30) {
     suggestions.push({ type: 'lab', sub: '', label: 'Lab', duration: Math.min(60, availableMinutes), priority: 4 });
     suggestions.push({ type: 'meeting', sub: '', label: 'Meeting', duration: Math.min(60, availableMinutes), priority: 4 });
     suggestions.push({ type: 'zoom', sub: '', label: 'Zoom 上堂', duration: Math.min(60, availableMinutes), priority: 4 });
     suggestions.push({ type: 'office', sub: '', label: 'Office 入 Data', duration: Math.min(45, availableMinutes), priority: 4 });
   }
-
-  // 按優先級排序（數字越小越優先）
-  return suggestions.sort((a, b) => a.priority - b.priority);
+  return suggestions.sort((a, b) => a.priority - b.priority || String(a.start || '').localeCompare(String(b.start || '')));
 }
 
-function applySuggestion(type, sub, duration) {
-  // 嘗試找到匹配的 activity type
+function applySuggestion(type, sub, duration, start) {
   const matched = data.activityTypes.find(a => a.type === type && (a.sub === sub || !sub));
-  if (matched) {
-    setEventActivityType(matched.id);
-  }
+  if (matched) setEventActivityType(matched.id);
+  if (start) document.getElementById('eStart').value = start;
   document.getElementById('eDuration').value = duration;
+  onActivityTypeChange(true);
   onEventTimeFieldChange('duration');
   const suggestionsDiv = document.getElementById('suggestions');
   if (suggestionsDiv) suggestionsDiv.style.display = 'none';
@@ -3036,6 +3460,7 @@ function setEventStudent(id) {
   const el = document.getElementById('eStudent');
   if (el) el.value = id || '';
   renderEventStudentPicker();
+  refreshEventTypeFields(false);
   updateDutyHint();
 }
 
@@ -3135,13 +3560,48 @@ function matchActivityType(ev) {
   return matched || null;
 }
 
-function onActivityTypeChange() {
+function refreshEventTypeFields(snapTime) {
   const id = document.getElementById('eType').value;
   const at = data.activityTypes.find(a => a.id === id);
-  if (at && at.duration) {
-    document.getElementById('eDuration').value = at.duration;
-    onEventTimeFieldChange('duration');
+  const kind = at ? activityKindOf(at) : { type: '', sub: '' };
+  const coachWrap = document.getElementById('coachingNoWrap');
+  if (coachWrap) coachWrap.hidden = kind.type !== 'coaching';
+  if (kind.type === 'coaching') {
+    const sel = document.getElementById('eCoachingNo');
+    const editId = document.getElementById('eventId').value;
+    if (sel && !editId) sel.value = String(nextCoachingNo(document.getElementById('eStudent').value, kind.sub, null));
   }
+  const meetWrap = document.getElementById('meetingKindWrap');
+  if (meetWrap) meetWrap.hidden = kind.type !== 'meeting';
+  const zoomWrap = document.getElementById('zoomUrlWrap');
+  if (zoomWrap) zoomWrap.hidden = kind.type !== 'zoom';
+  const noteLabel = document.getElementById('eNoteLabel');
+  if (noteLabel) noteLabel.textContent = kind.type === 'coaching' ? 'Coaching Record（備註）' : '備註';
+  const loc = document.getElementById('eLocation');
+  if (loc && snapTime) {
+    if (kind.type === 'office') loc.value = 'GH';
+    else if (kind.type === 'zoom') loc.value = 'NONE';
+    else if (kind.type === 'exam' || kind.type === 'coaching' || kind.type === 'visit') loc.value = '';
+  }
+  if (snapTime && at) {
+    const startEl = document.getElementById('eStart');
+    const dur = parseInt(document.getElementById('eDuration').value, 10) || at.duration || 60;
+    if (startEl) startEl.value = compliantStart(kind, startEl.value, dur);
+  }
+}
+
+function onActivityTypeChange(keepDuration) {
+  const id = document.getElementById('eType').value;
+  const at = data.activityTypes.find(a => a.id === id);
+  if (at && at.duration && !keepDuration) {
+    document.getElementById('eDuration').value = at.duration;
+  }
+  if (at && activityKindOf(at).type === 'visit') {
+    const durEl = document.getElementById('eDuration');
+    if ((parseInt(durEl.value, 10) || 0) < 15) durEl.value = 15;
+  }
+  refreshEventTypeFields(true);
+  onEventTimeFieldChange('duration');
 }
 
 function openEventModal(preDate, preStart, maxDuration, editId) {
@@ -3173,6 +3633,13 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
       document.getElementById('eStart').value = ev.start || '';
       document.getElementById('eDuration').value = ev.duration || 60;
       document.getElementById('eNote').value = ev.note || '';
+      document.getElementById('eLocation').value = ev.location || '';
+      document.getElementById('eMeetingKind').value = ev.meetingKind || '';
+      document.getElementById('eZoomUrl').value = ev.zoomUrl || '';
+      const assigned = (eventKind(ev).type === 'coaching' && ev.studentId)
+        ? (coachingList(ev.studentId, eventKind(ev).sub, null).find(x => String(x.id) === String(ev.id)) || {})._assignedNo
+        : null;
+      document.getElementById('eCoachingNo').value = String(ev.coachingNo || assigned || 1);
       selectedStudentId = ev.studentId ? String(ev.studentId) : '';
       const matched = matchActivityType(ev);
       if (matched) {
@@ -3186,10 +3653,20 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
     titleEl.textContent = '新增排程';
     summaryEl.style.display = 'none';
     document.getElementById('deleteEventBtn').style.display = 'none';
-    document.getElementById('eDate').value = preDate || todayStr();
+    // 預設日期落在所看週次：今週用今日，其他週用該週星期一
+    let defaultDate = preDate;
+    if (!defaultDate) {
+      const offset = data.timetableWeekOffset || 0;
+      defaultDate = offset === 0 ? todayStr() : toDateStr(getWeekDates(offset)[0]);
+    }
+    document.getElementById('eDate').value = defaultDate;
     document.getElementById('eStart').value = preStart || workStart();
     document.getElementById('eDuration').value = 60;
     document.getElementById('eNote').value = '';
+    document.getElementById('eLocation').value = '';
+    document.getElementById('eMeetingKind').value = '';
+    document.getElementById('eZoomUrl').value = '';
+    document.getElementById('eCoachingNo').value = '1';
     selectedStudentId = '';
   }
 
@@ -3208,7 +3685,7 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
     if (suggestions.length > 0) {
       suggestionsDiv.innerHTML = '<div class="suggestion-title">根據此時段建議：</div>' +
         suggestions.map(s => 
-          `<button class="suggestion-btn" onclick="applySuggestion('${s.type}', '${s.sub}', ${s.duration})">${s.label}</button>`
+          `<button class="suggestion-btn" onclick="applySuggestion('${s.type}', '${s.sub}', ${s.duration}, '${s.start || ''}')">${s.label}</button>`
         ).join('');
     }
     document.getElementById('eDuration').max = maxDuration;
@@ -3216,42 +3693,16 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
     document.getElementById('eDuration').removeAttribute('max');
   }
 
+  showFormError('eventFormError', '');
+  showFormError('eventFormWarning', '');
+  refreshEventTypeFields(false);
   updateDutyHint();
   document.getElementById('eventModal').classList.add('show');
 }
 
 function detectConflicts(event, excludeId = null) {
-  const conflicts = [];
-  const start = timeToMinutes(event.start);
-  const end = start + (event.duration || 60);
-  const WORK_START = workStartMin();
-  const WORK_END = workEndMin();
-
-  // 超出工作時間
-  if (start < WORK_START || end > WORK_END) {
-    conflicts.push('超出工作時間（' + workHoursLabel() + '）');
-  }
-
-  // 同一天重疊
-  data.events.forEach(e => {
-    if (e.id === excludeId || e.date !== event.date) return;
-    const eStart = timeToMinutes(e.start);
-    const eEnd = eStart + (e.duration || 60);
-    if (start < eEnd && end > eStart) {
-      conflicts.push(`與「${e.typeLabel || e.type} ${e.start}」時間重疊`);
-    }
-  });
-
-  if (event.studentId && event.date) {
-    const shift = getStudentShift(event.studentId, event.date);
-    if (shift && shift.off) {
-      conflicts.push('學生當日休息（更表）');
-    } else if (shift && shift.start && shift.end && !shiftCoversVisit(shift, event.start, event.duration || 60)) {
-      conflicts.push(`不在學生更別內（${shift.start}–${shift.end}）`);
-    }
-  }
-
-  return conflicts;
+  if (!event || !event.date || !event.start) return [];
+  return validateEventRules(event, excludeId != null ? excludeId : event.id).errors;
 }
 
 function getStudentHospital(studentId) {
@@ -3260,35 +3711,7 @@ function getStudentHospital(studentId) {
   return s ? s.hospital : null;
 }
 
-function autoReserveTravel(newEvent) {
-  if (!newEvent.studentId) return null;
-  const newHosp = getStudentHospital(newEvent.studentId);
-  if (!newHosp) return null;
 
-  const sameDay = data.events
-    .filter(e => e.date === newEvent.date && e.id !== newEvent.id)
-    .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
-
-  const prev = [...sameDay].reverse().find(e => timeToMinutes(e.start) < timeToMinutes(newEvent.start));
-  if (!prev || !prev.studentId) return null;
-
-  const prevHosp = getStudentHospital(prev.studentId);
-  if (!prevHosp || prevHosp === newHosp) return null;
-
-  const prevEnd = timeToMinutes(prev.start) + (prev.duration || 60);
-  const requiredTravelStart = prevEnd;
-  const requiredNewStart = requiredTravelStart + 60;
-  const currentNewStart = timeToMinutes(newEvent.start);
-  const shiftAmount = Math.max(0, requiredNewStart - currentNewStart);
-
-  return {
-    prevHosp,
-    newHosp,
-    travelStart: minutesToTime(requiredTravelStart),
-    shiftAmount,
-    requiredNewStart
-  };
-}
 
 function saveEvent() {
   try {
@@ -3296,79 +3719,51 @@ function saveEvent() {
     const typeId = document.getElementById('eType').value;
     const at = data.activityTypes.find(a => a.id === typeId);
     const typeEl = document.getElementById('eType');
-    const selectedText = (at && at.label) || (typeEl && typeEl.dataset.extraLabel) || '自訂';
-    const event = {
+    const extraLabel = (typeEl && typeEl.dataset.extraLabel) || '';
+    if (!typeId || (!at && !extraLabel)) {
+      showFormError('eventFormError', '未能儲存：請先選擇活動項目（考試、Coaching、Weekly Visit、Lab 等）。');
+      return;
+    }
+    const kind = at ? activityKindOf(at) : activityKindOf({ id: typeId, label: extraLabel });
+    const existing = editId ? (data.events.find(e => String(e.id) === String(editId)) || {}) : {};
+    const event = Object.assign({}, existing, {
       id: editId || Date.now().toString(),
       date: document.getElementById('eDate').value,
       studentId: document.getElementById('eStudent').value || null,
-      type: typeId || 'custom',
-      typeLabel: at ? at.label : selectedText,
+      type: typeId,
+      typeLabel: at ? at.label : extraLabel,
       start: document.getElementById('eStart').value,
-      duration: parseInt(document.getElementById('eDuration').value) || 60,
-      note: document.getElementById('eNote').value.trim()
-    };
-    if (!event.date || !event.start) return alert('請填寫日期與時間');
-
-    const travelInfo = autoReserveTravel(event);
-    let doTravel = false;
-
-    if (travelInfo) {
-      const shiftText = travelInfo.shiftAmount > 0 
-        ? `\n並將後續項目往後推移 ${travelInfo.shiftAmount} 分鐘` 
-        : '';
-      const msg = `前一個活動在 ${travelInfo.prevHosp}，本次在 ${travelInfo.newHosp}。\n是否預留 1 小時交通時間${shiftText}？`;
-      doTravel = confirm(msg);
+      duration: parseInt(document.getElementById('eDuration').value, 10) || 0,
+      note: document.getElementById('eNote').value.trim(),
+      location: document.getElementById('eLocation').value || '',
+      meetingKind: kind.type === 'meeting' ? document.getElementById('eMeetingKind').value : '',
+      zoomUrl: kind.type === 'zoom' ? document.getElementById('eZoomUrl').value.trim() : ''
+    });
+    if (kind.type === 'coaching') event.coachingNo = parseInt(document.getElementById('eCoachingNo').value, 10) || null;
+    else delete event.coachingNo;
+    if (event.zoomUrl && !/^https?:\/\//i.test(event.zoomUrl)) {
+      showFormError('eventFormError', '未能儲存：Zoom 連結須以 http:// 或 https:// 開頭。');
+      return;
     }
-
+    const result = validateEventRules(event, editId || event.id);
+    if (result.errors.length) {
+      showFormError('eventFormWarning', '');
+      showFormError('eventFormError', '未能儲存，請修正以下問題：\n· ' + result.errors.join('\n· '));
+      return;
+    }
+    showFormError('eventFormError', '');
     const previous = JSON.parse(JSON.stringify(data.events));
-
-    const existingIdx = data.events.findIndex(e => e.id === event.id);
+    const existingIdx = data.events.findIndex(e => String(e.id) === String(event.id));
     if (existingIdx >= 0) data.events[existingIdx] = event;
     else data.events.push(event);
-
-    if (doTravel && travelInfo) {
-      if (travelInfo.shiftAmount > 0) {
-        data.events.forEach(e => {
-          if (e.date === event.date && e.id !== event.id) {
-            const eStart = timeToMinutes(e.start);
-            if (eStart >= timeToMinutes(event.start)) {
-              e.start = minutesToTime(eStart + travelInfo.shiftAmount);
-            }
-          }
-        });
-        event.start = minutesToTime(timeToMinutes(event.start) + travelInfo.shiftAmount);
-        const idx = data.events.findIndex(e => e.id === event.id);
-        if (idx >= 0) data.events[idx] = event;
-      }
-
-      const travelEvent = {
-        id: 'travel_' + Date.now(),
-        date: event.date,
-        studentId: null,
-        type: 'travel',
-        typeLabel: `交通 ${travelInfo.prevHosp} → ${travelInfo.newHosp}`,
-        start: travelInfo.travelStart,
-        duration: 60,
-        note: `自動預留（${travelInfo.prevHosp} → ${travelInfo.newHosp}）`
-      };
-      data.events.push(travelEvent);
-    }
-
-    const conflicts = detectConflicts(event, event.id);
-    if (conflicts.length > 0) {
-      const msg = '發現排程衝突：\n\n' + conflicts.join('\n') + '\n\n仍要儲存嗎？';
-      if (!confirm(msg)) {
-        data.events = previous;
-        return;
-      }
-    }
-
     pushHistorySnapshot({ events: previous, students: JSON.parse(JSON.stringify(data.students)) });
-    save();
+    if (save() === false) { data.events = previous; return; }
     closeModal('eventModal');
     renderSchedule();
+    if (result.warnings.length) showToast(result.warnings.join('\n'), 7000);
+    else showToast('已儲存「' + event.typeLabel + '」 ' + event.date + ' ' + event.start + '。');
   } catch (err) {
-    alert('儲存失敗：' + err.message);
+    showFormError('eventFormError', '儲存失敗：' + err.message);
   }
 }
 
@@ -3582,6 +3977,20 @@ function setWeeklyRuleOncePerDay(on) {
   renderSchedule();
 }
 
+function setWeeklyVisitTarget(v) {
+  const n = parseInt(v, 10);
+  if (!(n >= 1 && n <= 7)) {
+    alert('Weekly Visit 目標次數須是 1 至 7 的整數。');
+    renderWeeklyRuleCheckToggle();
+    return;
+  }
+  data.weeklyVisitTarget = n;
+  save();
+  renderWeeklyRuleCheckToggle();
+  renderSchedule();
+  showToast('每星期 Weekly Visit 目標已改為 ' + n + ' 次。');
+}
+
 function renderWeeklyRuleCheckToggle() {
   const pairs = [
     ['weeklyRuleMinTwiceToggle', 'weeklyRuleMinTwiceState', isWeeklyRuleMinTwiceEnabled()],
@@ -3593,6 +4002,10 @@ function renderWeeklyRuleCheckToggle() {
     if (input) input.checked = enabled;
     if (state) state.textContent = enabled ? '已開啟' : '已關閉';
   });
+  const label = document.getElementById('weeklyRuleMinTwiceLabel');
+  if (label) label.textContent = '每名學生每星期 Weekly Visit 最少 ' + weeklyVisitTarget() + ' 次';
+  const targetInput = document.getElementById('weeklyVisitTargetInput');
+  if (targetInput) targetInput.value = String(weeklyVisitTarget());
 }
 
 function renderRulePanel(days) {
@@ -3614,21 +4027,21 @@ function renderRulePanel(days) {
       body = '<p class="hint">本週沒有仍在實習的學生（實習已於本週開始前結束）。</p>';
     } else if (rulesOk) {
       const bits = [];
-      if (showMin) bits.push('每人都出現最少兩次');
+      if (showMin) bits.push('每人 Weekly Visit 最少 ' + weeklyVisitTarget() + ' 次');
       if (showDay) bits.push('每日不多於一次');
       body = `<p class="ok-note">本週 ${r.students.length} 位學生均達標：${bits.join('，')}。</p>`;
     } else {
       const items = [];
       short.forEach(x => {
         const nameBtn = `<button type="button" class="link-btn" onclick="scheduleVisitForStudent('${x.student.id}')">${esc(x.student.name)}</button>`;
-        if (x.count === 0) items.push(`<li>${nameBtn}：本週尚未編排（0 / 2）</li>`);
-        else items.push(`<li>${nameBtn}：本週只出現 ${x.count} 次（尚欠 ${x.needed} 次）</li>`);
+        if (x.count === 0) items.push(`<li>${nameBtn}：本週尚未有 Weekly Visit（0 / ${x.target}）</li>`);
+        else items.push(`<li>${nameBtn}：本週 Weekly Visit ${x.count} 次（尚欠 ${x.needed} 次，目標 ${x.target} 次）</li>`);
       });
       dailyDup.forEach(x => {
         items.push(`<li><strong>${esc(x.student.name)}</strong>：${esc(formatDayLabel(dateFromStr(x.date)))} 出現 ${x.count} 次（一日只可 1 次）</li>`);
       });
       const hints = [];
-      if (showMin) hints.push('每名學生每星期要在你的時間表出現兩次（任何類型都可以）');
+      if (showMin) hints.push('每名學生每星期 Weekly Visit 最少 ' + weeklyVisitTarget() + ' 次，每次最少 15 分鐘（考試／Coaching 不計）');
       if (showDay) hints.push('同一日最多一次');
       body = '<p class="hint">規則：' + hints.join('，') + '。</p><ul class="rule-list">' + items.join('') + '</ul>';
     }
@@ -3686,8 +4099,8 @@ function renderCompareHtml(days) {
     }).join('');
     const weekNotes = [];
     for (let i = 0; i < days.length; i += 7) {
-      const n = studentEventsInWeek(s.id, weekDateStrs(days.slice(i, i + 7))).length;
-      weekNotes.push((days.length > 7 ? '第' + (weekNotes.length + 1) + '週 ' : '本週 ') + n + ' 次');
+      const n = studentEventsInWeek(s.id, weekDateStrs(days.slice(i, i + 7))).filter(isVisitEvent).length;
+      weekNotes.push((days.length > 7 ? '第' + (weekNotes.length + 1) + '週 ' : '本週 ') + 'Weekly Visit ' + n + ' / ' + weeklyVisitTarget() + ' 次');
     }
     return `<div class="compare-block"><strong>${esc(s.name)}</strong> <span class="hint">${esc(weekNotes.join('，'))}</span>${rows}</div>`;
   }).join('');
@@ -3735,7 +4148,7 @@ function renderRoster() {
     }).join('');
     return `<div class="card shift-student-card" id="roster-stu-${s.id}">
       ${studentTitleHtml(s)}
-      ${studentMetaHtml(s)}
+      ${studentMetaHtml(s, data.events)}
       <div class="shift-days">${daysHtml}</div>
       <button class="btn secondary" onclick="copyPrevRosterStudent('${s.id}')">複製此學生上一段更別</button>
     </div>`;
@@ -4017,9 +4430,20 @@ function clearRosterPhoto() {
   document.getElementById('rosterPhotoBox').style.display = 'none';
 }
 
+let pendingCsvResult = null;
+function resetCsvPreview() {
+  pendingCsvResult = null;
+  const btn = document.getElementById('csvConfirmBtn');
+  if (btn) btn.disabled = true;
+  const pv = document.getElementById('csvPreview');
+  if (pv) pv.textContent = '';
+  showFormError('csvFormError', '');
+  showFormError('csvFormOk', '');
+}
 function openCsvModal() {
   document.getElementById('csvText').value = '';
   document.getElementById('csvFile').value = '';
+  resetCsvPreview();
   document.getElementById('csvModal').classList.add('show');
 }
 
@@ -4028,8 +4452,22 @@ function readCsvFile(e) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    document.getElementById('csvText').value = String(reader.result || '');
+    const text = String(reader.result || '');
+    // UTF-8 讀出大量替代字元時，多半是 Excel 的 Big5 檔，改用 Big5 再讀一次
+    if ((text.match(/\uFFFD/g) || []).length >= 3) {
+      const r2 = new FileReader();
+      r2.onload = () => {
+        document.getElementById('csvText').value = String(r2.result || '');
+        importRosterCsv();
+      };
+      r2.onerror = () => showFormError('csvFormError', '未能讀取這個檔案，請改用貼上表格內容。');
+      r2.readAsText(file, 'Big5');
+      return;
+    }
+    document.getElementById('csvText').value = text;
+    importRosterCsv();
   };
+  reader.onerror = () => showFormError('csvFormError', '未能讀取這個檔案，請改用貼上表格內容。');
   reader.readAsText(file, 'UTF-8');
 }
 
@@ -4054,36 +4492,48 @@ function downloadCsvTemplate() {
 }
 
 function normalizeTimeCell(s) {
-  const m = String(s || '').trim().match(/^(\d{1,2})[:：.](\d{2})$/);
+  const m = String(s || '').trim().match(/^(\d{1,2})[:：.](\d{2})(?::\d{2})?$/);
   if (!m) return '';
-  return String(m[1]).padStart(2, '0') + ':' + m[2];
+  const h = +m[1], min = +m[2];
+  if (h > 23 || min > 59) return '';
+  return String(h).padStart(2, '0') + ':' + m[2];
 }
 
 function normalizeDateCell(s) {
-  s = String(s || '').trim();
-  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
-  if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  s = String(s || '').trim().replace(/^\uFEFF/, '');
+  const valid = (y, mo, d) => {
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+    return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  };
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return valid(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日?$/);
+  if (m) return valid(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return valid(+m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
   if (m) {
-    const a = +m[1], b = +m[2], y = m[3];
-    let day, month;
-    if (a > 12) { day = a; month = b; }
-    else if (b > 12) { month = a; day = b; }
-    else { day = a; month = b; }
-    return y + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    const a = +m[1], b = +m[2], y = +m[3];
+    // 香港慣用 DD/MM/YYYY；只有 a 不可能是日子時才當 MM/DD/YYYY
+    if (a > 12) return valid(y, b, a);
+    if (b > 12) return valid(y, a, b);
+    return valid(y, b, a);
   }
   return '';
 }
 
 function parseCsv(text) {
-  text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  text = String(text || '').replace(/\uFEFF/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const first = (text.split('\n').find(l => l.trim()) || '');
-  const commas = (first.match(/,/g) || []).length;
-  const semis = (first.match(/;/g) || []).length;
+  const commas = (first.match(/[,，]/g) || []).length;
+  const semis = (first.match(/[;；]/g) || []).length;
   const tabs = (first.match(/\t/g) || []).length;
   let delim = ',';
   if (tabs >= commas && tabs >= semis && tabs > 0) delim = '\t';
-  else if (semis > commas) delim = ';';
+  else if (semis > commas) delim = /[;；]/.test(first) && first.includes('；') && !first.includes(';') ? '；' : ';';
+  else if (first.includes('，') && !first.includes(',')) delim = '，';
   const rows = [];
   let row = [], cur = '', inQ = false;
   for (let i = 0; i < text.length; i++) {
@@ -4102,30 +4552,37 @@ function parseCsv(text) {
   return rows.filter(r => r.some(c => String(c).trim() !== ''));
 }
 
-function matchStudentByName(name) {
+function matchStudentDetailed(name) {
   const n = String(name || '').trim();
-  if (!n) return null;
+  if (!n) return { student: null, ambiguous: false };
   const exact = data.students.filter(s => s.name === n);
-  if (exact.length === 1) return exact[0];
+  if (exact.length === 1) return { student: exact[0], ambiguous: false };
+  if (exact.length > 1) return { student: null, ambiguous: true };
   const ci = data.students.filter(s => s.name && s.name.toLowerCase() === n.toLowerCase());
-  if (ci.length === 1) return ci[0];
+  if (ci.length === 1) return { student: ci[0], ambiguous: false };
+  if (ci.length > 1) return { student: null, ambiguous: true };
   const inc = data.students.filter(s => s.name && (s.name.includes(n) || n.includes(s.name)));
-  if (inc.length === 1) return inc[0];
-  return null;
+  if (inc.length === 1) return { student: inc[0], ambiguous: false };
+  if (inc.length > 1) return { student: null, ambiguous: true };
+  return { student: null, ambiguous: false };
+}
+function matchStudentByName(name) {
+  return matchStudentDetailed(name).student;
 }
 
 function interpretShift(code, start, end) {
   const raw = String(code || '').trim();
+  if (!raw && !start && !end) return null;
   const range = raw.match(/(\d{1,2}[:：.]\d{2})\s*[-–—~～至到]\s*(\d{1,2}[:：.]\d{2})/);
   const startVal = normalizeTimeCell(start) || (range ? normalizeTimeCell(range[1]) : '');
   const endVal = normalizeTimeCell(end) || (range ? normalizeTimeCell(range[2]) : '');
-  const codeOnly = raw.replace(/(\d{1,2}[:：.]\d{2})\s*[-–—~～至到]\s*(\d{1,2}[:：.]\d{2})/, '').trim().toUpperCase();
-  const token = codeOnly || raw.toUpperCase();
-  if (['OFF', 'REST', 'O', '休息', '休假', '假'].includes(token) || ['OFF', '休息', '休假'].includes(raw.toUpperCase())) {
-    return { code: 'OFF', label: '休息', start: '', end: '', off: true };
-  }
-  if (['AL', '年假'].includes(token)) return { code: 'AL', label: '年假 AL', start: '', end: '', off: true };
-  if (['SL', 'ML', '病假'].includes(token)) return { code: 'SL', label: '病假 SL', start: '', end: '', off: true };
+  let token = raw.replace(/(\d{1,2}[:：.]\d{2})\s*[-–—~～至到]\s*(\d{1,2}[:：.]\d{2})/, '').trim().toUpperCase();
+  token = token.replace(/更$/, '').trim();
+  const zhMap = { '早': 'A', '午': 'P', '中': 'P', '夜': 'N', '日': 'D', '休息': 'OFF', '休假': 'OFF', '假': 'OFF', '年假': 'AL', '病假': 'SL' };
+  if (zhMap[token]) token = zhMap[token];
+  if (['OFF', 'REST', 'O'].includes(token)) return { code: 'OFF', label: '休息', start: '', end: '', off: true };
+  if (token === 'AL') return { code: 'AL', label: '年假 AL', start: '', end: '', off: true };
+  if (['SL', 'ML'].includes(token)) return { code: 'SL', label: '病假 SL', start: '', end: '', off: true };
   const found = getShiftType(token);
   if (found && !found.off && found.id !== 'CUSTOM') {
     return { code: found.id, label: found.label, start: startVal || found.start, end: endVal || found.end, off: false };
@@ -4133,88 +4590,146 @@ function interpretShift(code, start, end) {
   if (startVal && endVal) {
     return { code: token || 'CUSTOM', label: token || '自訂時間', start: startVal, end: endVal, off: false };
   }
-  if (raw) return { code: token || 'CUSTOM', label: raw, start: startVal, end: endVal, off: false };
-  return null;
+  return null; // 不認識的更別代碼又沒有時間：報錯，不靜默建立錯誤更別
 }
 
 function parseRosterCsv(text) {
   const rows = parseCsv(text);
-  if (rows.length < 2) return { error: '沒有資料列。請包含標題列與最少一列資料。', entries: [], warnings: [] };
+  if (!rows.length) return { error: '沒有內容。請貼上表格，或選擇 CSV 檔。', entries: [], warnings: [], skipped: 0 };
   const header = rows[0].map(h => String(h).trim());
-  const norm = h => h.replace(/\s/g, '').toLowerCase();
+  const norm = h => h.replace(/[\s\uFEFF()（）]/g, '').toLowerCase();
   const hnorm = header.map(norm);
   const idxOf = names => hnorm.findIndex(h => names.includes(h));
-  const studentIdx = idxOf(['學生', '姓名', '學生姓名', 'name', 'student', 'studentname']);
-  const dateIdx = idxOf(['日期', 'date', '日', '日期date']);
-  const shiftIdx = idxOf(['更別', '更', '班別', 'shift', 'duty', 'dutycode']);
-  const startIdx = idxOf(['開始', '開始時間', '上班', 'start', 'from']);
-  const endIdx = idxOf(['結束', '結束時間', '下班', 'end', 'to']);
+  let studentIdx = idxOf(['學生', '姓名', '學生姓名', 'name', 'student', 'studentname']);
+  let dateIdx = idxOf(['日期', 'date', '日']);
+  let shiftIdx = idxOf(['更別', '更', '更別代碼', '班別', 'shift', 'duty', 'dutycode', 'shiftcode']);
+  let startIdx = idxOf(['開始', '開始時間', '上班', '上班時間', 'start', 'from', 'starttime']);
+  let endIdx = idxOf(['結束', '結束時間', '下班', '下班時間', 'end', 'to', 'endtime']);
   const entries = [];
   const warnings = [];
-  const warnOnce = new Set();
-  function warn(msg) {
-    if (warnOnce.has(msg)) return;
-    warnOnce.add(msg);
-    warnings.push(msg);
+  let skipped = 0;
+  const seen = new Map();
+  function addEntry(student, date, shift, lineNo) {
+    const key = student.id + '|' + date;
+    if (seen.has(key)) warnings.push('第 ' + lineNo + ' 行與前面的「' + student.name + ' ' + date + '」重複，以後一行為準。');
+    seen.set(key, { studentId: student.id, name: student.name, date, shift });
+  }
+  function studentOrWarn(name, lineNo) {
+    const m = matchStudentDetailed(name);
+    if (m.student) return m.student;
+    warnings.push('第 ' + lineNo + ' 行：' + (m.ambiguous
+      ? '學生「' + name + '」對應多於一位學生，請用全名。'
+      : '找不到學生「' + name + '」，請先在「學生」頁新增，或檢查姓名是否完全相同。'));
+    skipped++;
+    return null;
   }
 
+  const headerIsData = studentIdx < 0 && dateIdx < 0 && rows.length >= 1
+    && !!normalizeDateCell(rows[0][1] || '') && !!matchStudentByName(rows[0][0] || '');
+  if (headerIsData) { studentIdx = 0; dateIdx = 1; shiftIdx = 2; startIdx = 3; endIdx = 4; }
+  const firstDataRow = headerIsData ? 0 : 1;
+
   if (studentIdx >= 0 && dateIdx >= 0) {
-    for (let i = 1; i < rows.length; i++) {
+    if (rows.length <= firstDataRow) return { error: '只有標題列，沒有資料列。', entries: [], warnings, skipped };
+    for (let i = firstDataRow; i < rows.length; i++) {
       const r = rows[i];
       const name = String(r[studentIdx] || '').trim();
-      const date = normalizeDateCell(r[dateIdx] || '');
-      if (!name && !date) continue;
-      if (!name || !date) { warn('第 ' + (i + 1) + ' 列無法辨識學生或日期'); continue; }
-      const student = matchStudentByName(name);
-      if (!student) { warn('找不到學生「' + name + '」'); continue; }
-      const parsed = interpretShift(r[shiftIdx] || '', startIdx >= 0 ? r[startIdx] : '', endIdx >= 0 ? r[endIdx] : '');
-      if (!parsed) { warn('第 ' + (i + 1) + ' 列沒有更別'); continue; }
-      entries.push({ studentId: student.id, name: student.name, date, shift: parsed });
+      const dateRaw = String(r[dateIdx] || '').trim();
+      const date = normalizeDateCell(dateRaw);
+      if (!name && !dateRaw) continue;
+      if (!name) { warnings.push('第 ' + (i + 1) + ' 行：沒有學生姓名。'); skipped++; continue; }
+      if (!date) { warnings.push('第 ' + (i + 1) + ' 行：無法辨識日期「' + dateRaw + '」（請用 YYYY-MM-DD 或 DD/MM/YYYY）。'); skipped++; continue; }
+      const student = studentOrWarn(name, i + 1);
+      if (!student) continue;
+      const shiftRaw = shiftIdx >= 0 ? r[shiftIdx] : '';
+      const parsed = interpretShift(shiftRaw || '', startIdx >= 0 ? r[startIdx] : '', endIdx >= 0 ? r[endIdx] : '');
+      if (!parsed) {
+        warnings.push('第 ' + (i + 1) + ' 行：無法辨識更別「' + String(shiftRaw || '').trim() + '」（可用 A、P、N、D、OFF、AL、SL 或 07:00-15:00）。');
+        skipped++; continue;
+      }
+      addEntry(student, date, parsed, i + 1);
     }
-  } else if (dateIdx >= 0 || hnorm[0] === '日期' || hnorm[0] === 'date') {
+  } else if (dateIdx >= 0 || header[0] === '' || normalizeDateCell((rows[1] || [])[0] || '')) {
     const di = dateIdx >= 0 ? dateIdx : 0;
     const nameCols = header.map((h, i) => ({ h, i })).filter(x => x.i !== di && String(x.h).trim());
-    nameCols.forEach(({ h }) => {
-      if (!matchStudentByName(h)) warn('找不到學生「' + h + '」');
-    });
+    if (!nameCols.length) return { error: '無法識別 CSV 格式：第一欄應是日期，其餘欄是學生姓名。', entries: [], warnings, skipped };
+    const colStudent = {};
+    nameCols.forEach(({ h, i }) => { colStudent[i] = studentOrWarn(h, 1); });
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];
-      const date = normalizeDateCell(r[di] || '');
-      if (!date) { warn('第 ' + (i + 1) + ' 列無法辨識日期'); continue; }
-      nameCols.forEach(({ h, i: ci }) => {
+      const dateRaw = String(r[di] || '').trim();
+      const date = normalizeDateCell(dateRaw);
+      if (!dateRaw) continue;
+      if (!date) { warnings.push('第 ' + (i + 1) + ' 行：無法辨識日期「' + dateRaw + '」（請用 YYYY-MM-DD 或 DD/MM/YYYY）。'); skipped++; continue; }
+      nameCols.forEach(({ i: ci }) => {
         const raw = String(r[ci] || '').trim();
         if (!raw) return;
-        const student = matchStudentByName(h);
-        if (!student) return;
+        const student = colStudent[ci];
+        if (!student) { skipped++; return; }
         const parsed = interpretShift(raw, '', '');
-        if (!parsed) return;
-        entries.push({ studentId: student.id, name: student.name, date, shift: parsed });
+        if (!parsed) {
+          warnings.push('第 ' + (i + 1) + ' 行：無法辨識「' + student.name + '」的更別「' + raw + '」。');
+          skipped++; return;
+        }
+        addEntry(student, date, parsed, i + 1);
       });
     }
   } else {
-    return { error: '無法識別 CSV 格式。請使用「學生,日期,更別,開始,結束」，或第一欄為日期、其餘欄為學生姓名。', entries: [], warnings: [] };
+    return { error: '無法識別 CSV 格式。請使用「學生,日期,更別,開始,結束」，或第一欄為日期、其餘欄為學生姓名。', entries: [], warnings, skipped };
   }
-  return { entries, warnings, error: null };
+  seen.forEach(v => entries.push(v));
+  return { entries, warnings, skipped, error: null };
 }
 
 function importRosterCsv() {
   const text = document.getElementById('csvText').value;
+  showFormError('csvFormOk', '');
   const result = parseRosterCsv(text);
-  if (result.error) return alert(result.error);
-  if (!result.entries.length) {
-    return alert('沒有可匯入的資料' + (result.warnings.length ? '：\n' + result.warnings.slice(0, 8).join('\n') : ''));
+  pendingCsvResult = null;
+  const btn = document.getElementById('csvConfirmBtn');
+  if (btn) btn.disabled = true;
+  if (result.error) {
+    showFormError('csvFormError', '未能匯入：' + result.error);
+    document.getElementById('csvPreview').textContent = '';
+    return;
   }
-  let msg = '即將寫入 ' + result.entries.length + ' 筆更別。';
+  if (!result.entries.length) {
+    showFormError('csvFormError', '未能匯入：沒有可匯入的更別。' + (result.warnings.length ? '\n' + result.warnings.slice(0, 10).join('\n') : ''));
+    document.getElementById('csvPreview').textContent = '';
+    return;
+  }
+  pendingCsvResult = result;
+  showFormError('csvFormError', '');
+  const previewLines = result.entries.slice(0, 10)
+    .map(en => '· ' + en.name + ' ' + en.date + ' ' + formatShift(en.shift));
+  let msg = '預覽：可匯入 ' + result.entries.length + ' 格更別'
+    + (result.skipped ? '，跳過 ' + result.skipped + ' 行／格' : '') + '。\n'
+    + previewLines.join('\n')
+    + (result.entries.length > 10 ? '\n· …還有 ' + (result.entries.length - 10) + ' 格' : '');
   if (result.warnings.length) msg += '\n\n注意：\n' + result.warnings.slice(0, 10).join('\n');
-  msg += '\n\n確定匯入？已有更別的日子會被覆蓋。';
-  if (!confirm(msg)) return;
+  msg += '\n\n確認無誤後按「確認匯入」，已有更別的日子會被覆蓋。';
+  document.getElementById('csvPreview').textContent = msg;
+  if (btn) btn.disabled = false;
+}
+
+function confirmCsvImport() {
+  const result = pendingCsvResult;
+  if (!result || !result.entries.length) {
+    showFormError('csvFormError', '請先按「預覽匯入」檢查內容，再確認匯入。');
+    return;
+  }
   pushHistory();
   result.entries.forEach(en => setStudentShift(en.studentId, en.date, en.shift));
-  save();
-  closeModal('csvModal');
+  if (save() === false) return;
+  pendingCsvResult = null;
+  const btn = document.getElementById('csvConfirmBtn');
+  if (btn) btn.disabled = true;
   renderRoster();
   renderSchedule();
-  alert('已匯入更表');
+  const msg = '已成功匯入 ' + result.entries.length + ' 格更別'
+    + (result.skipped ? '，跳過 ' + result.skipped + ' 行／格（原因見預覽）' : '') + '。';
+  showFormError('csvFormOk', msg);
+  showToast(msg);
 }
 
 function updateDutyHint() {
@@ -4333,6 +4848,7 @@ function collectStudentSummary(s, eventList) {
     offDays,
     dutyDays,
     examResult: (s.examResult === 'PASS' || s.examResult === 'FAIL') ? s.examResult : '',
+    examScores: normalizeExamScores(s),
     finished: isInternshipFinished(s)
   };
 }
@@ -4452,6 +4968,7 @@ function drawStudentSummaryCanvas(summary) {
   if (s.class) infoRows.push(['班別', s.class]);
   if (s.hospital) infoRows.push(['醫院', hospitalLabel(s.hospital)]);
   if (s.ward) infoRows.push(['病房', s.ward]);
+  if (s.startDate) infoRows.push(['實習開始', prettyDate(s.startDate)]);
   if (s.endDate) infoRows.push(['實習結束', prettyDate(s.endDate)]);
   if (summary.first || summary.last) {
     const from = prettyDate(summary.first) || '—';
@@ -4461,7 +4978,10 @@ function drawStudentSummaryCanvas(summary) {
   if (s.note) infoRows.push(['備註', s.note]);
 
   const examResult = summary.examResult === 'PASS' || summary.examResult === 'FAIL' ? summary.examResult : '';
-  const examRows = [{ key: '考試成績', score: '', result: examResultLabel(examResult), raw: examResult }];
+  const scoreMap = summary.examScores || {};
+  const examRows = LEGACY_EXAM_KEYS.some(k => scoreMap[k])
+    ? LEGACY_EXAM_KEYS.map(k => ({ key: '考試成績 ' + k, score: '', result: examResultLabel(scoreMap[k] || ''), raw: scoreMap[k] || '' }))
+    : [{ key: '考試成績', score: '', result: examResultLabel(examResult), raw: examResult }];
 
   const visitLines = summary.countList.map(c => c.label + '  ×  ' + c.count);
   const maxVisitList = 12;
@@ -4966,10 +5486,19 @@ function suggestSlotForStudent(studentId) {
     for (const slot of slots) {
       if (slot.end - slot.start < dur) continue;
       let start = slot.start;
+      // 跨醫院：上一項在其他醫院時，最早要隔 60 分鐘
+      const stuLoc = stu && HOSPITAL_CODES.includes(stu.hospital) ? stu.hospital : null;
+      if (stuLoc) {
+        const prevPhysical = dayEvents.filter(e => eventLocation(e) && eventLocation(e) !== stuLoc)
+          .map(e => timeToMinutes(e.start) + (e.duration || 60))
+          .filter(en => en <= slot.end);
+        if (prevPhysical.length) start = Math.max(start, Math.max.apply(null, prevPhysical) + 60);
+        if (slot.end - start < dur) continue;
+      }
       if (shift && shift.start && shift.end) {
         const ss = timeToMinutes(shift.start);
         const se = shift.end < shift.start ? timeToMinutes(shift.end) + 24 * 60 : timeToMinutes(shift.end);
-        const overlapStart = Math.max(slot.start, ss);
+        const overlapStart = Math.max(start, ss);
         const overlapEnd = Math.min(slot.end, se);
         if (overlapEnd - overlapStart < dur) continue;
         start = overlapStart;
@@ -4994,6 +5523,53 @@ function scheduleVisitForStudent(studentId) {
     syncEventEndFromStartDuration();
   }
   updateDutyHint();
+}
+
+function onScheduleSearch() { renderSchedule(); }
+
+function setHideWeekends(on) {
+  data.hideWeekends = !!on;
+  save();
+  renderSchedule();
+}
+
+function exportWeekIcs() {
+  const days = getWeekDates(data.timetableWeekOffset || 0);
+  const dateStrs = days.map(toDateStr);
+  const events = (data.events || []).filter(e => dateStrs.includes(e.date))
+    .slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
+  if (!events.length) { alert('本週沒有排程，未能匯出行事曆。'); return; }
+  const escIcs = t => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const utc = (date, mins) => {
+    const d = new Date(date + 'T00:00:00+08:00');
+    d.setMinutes(d.getMinutes() + mins);
+    return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  };
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nurse Schedule//ZH-HK//', 'CALSCALE:GREGORIAN'];
+  events.forEach(e => {
+    const stu = data.students.find(x => String(x.id) === String(e.studentId));
+    const startMin = timeToMinutes(e.start);
+    const title = (e.typeLabel || e.type) + (stu ? ' · ' + stu.name : '') + (e.meetingKind ? '（' + e.meetingKind + '）' : '') + (e.coachingNo ? ' ' + e.coachingNo : '');
+    lines.push('BEGIN:VEVENT',
+      'UID:' + e.id + '@nurse-schedule',
+      'DTSTAMP:' + utc(todayStr(), 0),
+      'DTSTART:' + utc(e.date, startMin),
+      'DTEND:' + utc(e.date, startMin + (e.duration || 60)),
+      'SUMMARY:' + escIcs(title));
+    const loc = eventLocation(e);
+    if (loc) lines.push('LOCATION:' + escIcs(hospitalLabel(loc)));
+    const desc = [e.note ? (eventKind(e).type === 'coaching' ? 'Coaching Record：' + e.note : e.note) : '', e.zoomUrl || ''].filter(Boolean).join('\n');
+    if (desc) lines.push('DESCRIPTION:' + escIcs(desc));
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '護士老師時間表_' + dateStrs[0] + '.ics';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  showToast('已匯出本週 ' + events.length + ' 項排程到 .ics 行事曆檔。');
 }
 
 function copyPrevWeekTimetable() {
@@ -5058,8 +5634,8 @@ function updateBackupReminder() {
   box.hidden = !show;
   if (show && textEl) {
     textEl.textContent = data.lastExportAt
-      ? '已經超過一星期沒有匯出備份。建議現在匯出一份，把檔案存到「檔案」，以免資料意外消失。'
-      : '已經使用超過一星期，尚未匯出備份。建議按「匯出備份」，把檔案存到「檔案」，以免資料意外消失。';
+      ? '已經超過一星期沒有匯出備份。建議現在匯出一份，把檔案存到「檔案」，以免資料意外消失。備份檔未加密，含學生資料，請小心存放。'
+      : '已經使用超過一星期，尚未匯出備份。建議按「匯出備份」，把檔案存到「檔案」，以免資料意外消失。備份檔未加密，含學生資料，請小心存放。';
   }
 }
 
@@ -5333,7 +5909,7 @@ function openArchiveReview(id) {
   if (!arch.students.length) body.innerHTML = '<div class="empty">此學期沒有學生。</div>';
   else {
     body.innerHTML = arch.students.map(s => {
-      return '<div class="student-item" style="background:var(--input-bg);border:1px solid var(--border);border-radius:14px;padding:14px;margin:0 0 10px;"><div class="meta">' + studentTitleHtml(s) + studentMetaHtml(s) + '</div></div>';
+      return '<div class="student-item" style="background:var(--input-bg);border:1px solid var(--border);border-radius:14px;padding:14px;margin:0 0 10px;"><div class="meta">' + studentTitleHtml(s) + studentMetaHtml(s, arch.events || []) + '</div></div>';
     }).join('');
   }
   document.getElementById('archiveModal').classList.add('show');
@@ -5539,6 +6115,7 @@ try {
   const startInput = document.getElementById('eStart');
   if (startInput && !startInput.value) startInput.value = workStart();
   setupModalChrome();
+  switchTab(data.lastTab || 'schedule');
   console.log('App loaded');
 } catch (err) {
   alert('程式載入錯誤：' + err.message);

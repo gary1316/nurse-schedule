@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v33-sticky-modal-close';
+const CACHE = 'nurse-schedule-v34-rules-coaching-csv';
 const ASSETS = [
   './',
   './index.html',

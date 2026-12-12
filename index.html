@@ -1215,6 +1215,11 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .schedule-tools label{display:flex;gap:5px;align-items:center;font-size:.88rem;white-space:nowrap}
 .csv-preview{font-size:.9rem;line-height:1.55;margin-top:10px;white-space:pre-line}
 select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12px;background:var(--input-bg);color:var(--text);font-size:1rem;margin:4px 0 12px}
+#appDialogModal{z-index:10002;align-items:center;padding:20px;box-sizing:border-box}
+#appDialogModal .modal-content{max-width:480px;margin:0 auto;border-radius:20px}
+#appDialogMessage{white-space:pre-line;line-height:1.6;font-size:1rem;margin:8px 0 16px}
+.app-dialog-actions{display:flex;flex-direction:column;gap:10px}
+.app-dialog-actions .btn{width:100%;min-height:50px;font-size:1rem}
 </style>
 </head>
 <body>
@@ -1439,7 +1444,7 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <p class="hint">可新增、修改或刪除項目，會影響建議與選擇列表。</p>
     <div id="activity-type-list"></div>
     <button class="btn" onclick="openActivityTypeModal()">+ 新增項目</button>
-    <button class="btn secondary" onclick="if(confirm('恢復所有預設項目？')){ data.activityTypes = JSON.parse(JSON.stringify(DEFAULT_ACTIVITY_TYPES)); save(); renderActivityTypes(); }">恢復預設</button>
+    <button class="btn secondary" onclick="restoreActivityTypes()">恢復預設</button>
     </div>
   </div>
   <div class="card settings-card" data-settings-id="workHours">
@@ -1729,6 +1734,19 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <p class="hint" id="archiveModalHint"></p>
     <div id="archiveModalBody"></div>
     <button type="button" class="btn" id="archiveExportBtn" onclick="exportCurrentArchive()">匯出此學期</button>
+  </div>
+</div>
+
+<!-- 自訂確認／提示彈窗（取代原生 confirm/alert，in-app browser 同 PWA 都顯示到） -->
+<div id="appDialogModal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage">
+  <div class="modal-content">
+    <span class="close" onclick="resolveAppDialog(false)">&times;</span>
+    <h2 id="appDialogTitle">請確認</h2>
+    <p id="appDialogMessage"></p>
+    <div class="app-dialog-actions">
+      <button type="button" class="btn" id="appDialogConfirmBtn" onclick="resolveAppDialog(true)">確定</button>
+      <button type="button" class="btn secondary" id="appDialogCancelBtn" onclick="resolveAppDialog(false)">取消</button>
+    </div>
   </div>
 </div>
 
@@ -2161,7 +2179,7 @@ const EXAM_SUBS = ['AOM', 'AT', 'HFPE'];
 let toastTimer = null;
 function showToast(msg, ms) {
   const el = document.getElementById('app-toast');
-  if (!el) { alert(msg); return; }
+  if (!el) { showAppAlert(msg); return; }
   el.textContent = msg;
   el.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
@@ -2169,10 +2187,75 @@ function showToast(msg, ms) {
 }
 function showFormError(id, msg) {
   const el = document.getElementById(id);
-  if (!el) { if (msg) alert(msg); return; }
+  if (!el) { if (msg) showAppAlert(msg); return; }
   el.textContent = msg || '';
   el.classList.toggle('show', !!msg);
   if (msg && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// 自訂彈窗：原生 confirm/alert 在部分 in-app browser / PWA 會被攔截不顯示，
+// 所有確認與重要提示一律用這個彈窗。確認回傳 Promise<boolean>，提示回傳 Promise<void>。
+let appDialogQueue = [];
+let appDialogCurrent = null;
+function enqueueAppDialog(opts) {
+  return new Promise(resolve => {
+    appDialogQueue.push(Object.assign({}, opts, { resolve }));
+    pumpAppDialog();
+  });
+}
+function pumpAppDialog() {
+  if (appDialogCurrent || !appDialogQueue.length) return;
+  const dlg = appDialogQueue.shift();
+  appDialogCurrent = dlg;
+  const modal = document.getElementById('appDialogModal');
+  const titleEl = document.getElementById('appDialogTitle');
+  const msgEl = document.getElementById('appDialogMessage');
+  const confirmBtn = document.getElementById('appDialogConfirmBtn');
+  const cancelBtn = document.getElementById('appDialogCancelBtn');
+  if (!modal || !titleEl || !msgEl || !confirmBtn || !cancelBtn) {
+    appDialogCurrent = null;
+    dlg.resolve(dlg.kind === 'confirm' ? false : undefined);
+    pumpAppDialog();
+    return;
+  }
+  titleEl.textContent = dlg.title || (dlg.kind === 'confirm' ? '請確認' : '提示');
+  msgEl.textContent = dlg.message || '';
+  confirmBtn.textContent = dlg.confirmText || (dlg.kind === 'confirm' ? '確定' : '知道了');
+  confirmBtn.className = 'btn' + (dlg.danger ? ' danger' : '');
+  cancelBtn.textContent = dlg.cancelText || '取消';
+  cancelBtn.style.display = dlg.kind === 'confirm' ? '' : 'none';
+  modal.classList.add('show');
+  const focusBtn = dlg.danger ? cancelBtn : confirmBtn;
+  setTimeout(() => { try { focusBtn.focus(); } catch (e) {} }, 50);
+}
+function resolveAppDialog(value) {
+  if (!appDialogCurrent) return;
+  const dlg = appDialogCurrent;
+  appDialogCurrent = null;
+  const modal = document.getElementById('appDialogModal');
+  if (modal) modal.classList.remove('show');
+  dlg.resolve(dlg.kind === 'confirm' ? !!value : undefined);
+  pumpAppDialog();
+}
+function showAppConfirm(message, opts) {
+  opts = opts || {};
+  // 防止滑動刪除 touch+click 雙重觸發疊出第二個確認
+  if (appDialogCurrent && appDialogCurrent.kind === 'confirm') return Promise.resolve(false);
+  return enqueueAppDialog({
+    kind: 'confirm',
+    message: String(message == null ? '' : message),
+    title: opts.title,
+    confirmText: opts.confirmText,
+    cancelText: opts.cancelText,
+    danger: !!opts.danger
+  });
+}
+function showAppAlert(message, title) {
+  const msg = String(message == null ? '' : message);
+  const dup = (appDialogCurrent && appDialogCurrent.kind === 'alert' && appDialogCurrent.message === msg)
+    || appDialogQueue.some(d => d.kind === 'alert' && d.message === msg);
+  if (dup) return Promise.resolve();
+  return enqueueAppDialog({ kind: 'alert', message: msg, title: title, confirmText: '知道了' });
 }
 
 // 由活動類型或舊活動推斷 {type, sub}，舊資料沒有新欄位也可運作。
@@ -2822,7 +2905,7 @@ function getViewedEvents() {
 
 function ensureCurrentSemesterWritable(action) {
   if (!isViewingArchive()) return true;
-  alert('現在正在查看已封存學期，只供查閱，不會改動本學期資料。請先按「返回本學期」，才可' + (action || '更改學生資料') + '。');
+  showAppAlert('現在正在查看已封存學期，只供查閱，不會改動本學期資料。請先按「返回本學期」，才可' + (action || '更改學生資料') + '。');
   return false;
 }
 
@@ -2835,7 +2918,7 @@ function goToCurrentSemester() {
 
 function viewArchiveOnStudentPage(id) {
   const arch = (data.archives || []).find(a => String(a.id) === String(id));
-  if (!arch) return alert('找不到這個已封存學期。');
+  if (!arch) return showAppAlert('找不到這個已封存學期。');
   viewingArchiveId = arch.id;
   reviewingArchiveId = arch.id;
   studentFilter = 'all';
@@ -3075,7 +3158,7 @@ function load() {
 
 function save() {
   if (storageLoadError) {
-    alert('無法安全儲存：先前載入資料時發生問題，為免覆蓋你原本的資料，這次沒有寫入。請先到設定 → 資料管理匯出備份。');
+    showAppAlert('無法安全儲存：先前載入資料時發生問題，為免覆蓋你原本的資料，這次沒有寫入。請先到設定 → 資料管理匯出備份。');
     updateStorageStatus();
     return false;
   }
@@ -3093,7 +3176,7 @@ function save() {
     updateStorageStatus();
     return true;
   } catch (e) {
-    alert('無法儲存資料。如果正在使用無痕／私密瀏覽，關閉後資料會消失，請改用一般模式，並到設定 → 資料管理匯出備份。\n（' + (e.message || e) + '）');
+    showAppAlert('無法儲存資料。如果正在使用無痕／私密瀏覽，關閉後資料會消失，請改用一般模式，並到設定 → 資料管理匯出備份。\n（' + (e.message || e) + '）');
     updateStorageStatus();
     return false;
   }
@@ -3346,7 +3429,7 @@ function studentShiftDayCount(s) {
   return Object.keys(s.shifts).filter(d => s.shifts[d]).length;
 }
 
-function confirmDeleteStudent() {
+async function confirmDeleteStudent() {
   if (!ensureCurrentSemesterWritable('刪除學生')) return;
   const id = document.getElementById('studentId').value;
   if (!id) return;
@@ -3356,8 +3439,9 @@ function confirmDeleteStudent() {
   const eventCount = studentEventCount(id);
   const who = s.name || '此學生';
   const msg = '確定刪除「' + who + '」？此操作不能復原。\n\n亦會一併刪除：\n· 此學生的更表（' + shiftCount + ' 日）\n· 時間表中與此學生有關的項目（' + eventCount + ' 項）';
-  if (!confirm(msg)) return;
+  if (!(await showAppConfirm(msg, { title: '刪除學生？', confirmText: '刪除學生', danger: true }))) return;
   deleteStudent(id);
+  showToast('已刪除「' + who + '」，連同更表與相關時間表項目。');
 }
 
 function deleteStudent(id) {
@@ -3376,7 +3460,7 @@ function isStudentLinkedEvent(e) {
   return !!(e && e.studentId != null && String(e.studentId) !== '');
 }
 
-function confirmDeleteAllStudents() {
+async function confirmDeleteAllStudents() {
   if (!ensureCurrentSemesterWritable('刪除學生')) return;
   const students = data.students || [];
   if (!students.length) return;
@@ -3384,8 +3468,9 @@ function confirmDeleteAllStudents() {
   const shiftCount = students.reduce((n, s) => n + studentShiftDayCount(s), 0);
   const eventCount = (data.events || []).filter(isStudentLinkedEvent).length;
   const msg = '確定刪除全部學生？此操作不能復原。\n\n亦會一併刪除：\n· ' + studentCount + ' 位學生\n· 這些學生的更表（' + shiftCount + ' 日）\n· 時間表中與這些學生有關的項目（' + eventCount + ' 項）\n\n主題、設定，以及沒有指定學生的時間表項目會保留。';
-  if (!confirm(msg)) return;
+  if (!(await showAppConfirm(msg, { title: '刪除全部學生？', confirmText: '刪除全部學生', danger: true }))) return;
   deleteAllStudents();
+  showToast('已刪除全部 ' + studentCount + ' 位學生，連同更表與相關時間表項目。');
 }
 
 function deleteAllStudents() {
@@ -4216,7 +4301,8 @@ function setupModalChrome() {
   });
 }
 
-function closeModal(id) { 
+function closeModal(id) {
+  if (id === 'appDialogModal') { resolveAppDialog(false); return; }
   const el = document.getElementById(id);
   if (el) el.classList.remove('show');
 }
@@ -4255,24 +4341,29 @@ document.addEventListener('click', e => {
   }
 });
 
-function confirmDeleteFromModal() {
+async function confirmDeleteFromModal() {
   const id = document.getElementById('eventId').value;
   if (!id) return;
-  if (!confirm('確定刪除此項目？')) return;
+  const ev = data.events.find(e => String(e.id) === String(id));
+  const name = ev ? (ev.typeLabel || '此項目') : '此項目';
+  const when = ev && ev.date ? ('\n' + ev.date + (ev.start ? ' ' + ev.start : '')) : '';
+  if (!(await showAppConfirm('確定刪除「' + name + '」？' + when, { title: '刪除項目？', confirmText: '刪除', danger: true }))) return;
   pushHistory();
   data.events = data.events.filter(e => String(e.id) !== String(id));
   save();
   closeModal('eventModal');
   renderSchedule();
+  showToast('已刪除「' + name + '」。');
 }
 
-function deleteEvent(id) {
+async function deleteEvent(id) {
   if (!id) return;
   const beforeCount = data.events.length;
   const ev = data.events.find(e => String(e.id) === String(id));
   const name = ev ? (ev.typeLabel || '項目') : '項目';
   
-  if (!confirm('確定刪除「' + name + '」？')) return;
+  const when = ev && ev.date ? ('\n' + ev.date + (ev.start ? ' ' + ev.start : '')) : '';
+  if (!(await showAppConfirm('確定刪除「' + name + '」？' + when, { title: '刪除項目？', confirmText: '刪除', danger: true }))) return;
   
   pushHistory();
   data.events = data.events.filter(function(e) {
@@ -4282,6 +4373,7 @@ function deleteEvent(id) {
   const afterCount = data.events.length;
   save();
   renderSchedule();
+  if (afterCount < beforeCount) showToast('已刪除「' + name + '」。');
 }
 
 // 綁定刪除（在每次渲染後重新綁定，確保有效）
@@ -4346,7 +4438,7 @@ function saveActivityType() {
     priority: 5,
     color: document.getElementById('atColor').value || '#d46a8a'
   };
-  if (!at.label) return alert('請輸入名稱');
+  if (!at.label) return showAppAlert('請輸入名稱');
   const idx = data.activityTypes.findIndex(a => a.id === id);
   if (idx >= 0) data.activityTypes[idx] = at;
   else data.activityTypes.push(at);
@@ -4355,11 +4447,22 @@ function saveActivityType() {
   renderActivityTypes();
 }
 
-function deleteActivityType(id) {
-  if (!confirm('確定刪除此項目？')) return;
+async function deleteActivityType(id) {
+  const at = (data.activityTypes || []).find(a => a.id === id);
+  const name = at ? at.label : '此項目';
+  if (!(await showAppConfirm('確定刪除活動項目「' + name + '」？已排的時間表項目不會被刪除。', { title: '刪除活動項目？', confirmText: '刪除', danger: true }))) return;
   data.activityTypes = data.activityTypes.filter(a => a.id !== id);
   save();
   renderActivityTypes();
+  showToast('已刪除活動項目「' + name + '」。');
+}
+
+async function restoreActivityTypes() {
+  if (!(await showAppConfirm('恢復所有預設活動項目？自訂項目會被移除，已排的時間表項目不會被刪除。', { title: '恢復預設項目？', confirmText: '恢復預設' }))) return;
+  data.activityTypes = JSON.parse(JSON.stringify(DEFAULT_ACTIVITY_TYPES));
+  save();
+  renderActivityTypes();
+  showToast('已恢復預設活動項目。');
 }
 
 
@@ -4400,7 +4503,7 @@ function setWeeklyRuleOncePerDay(on) {
 function setWeeklyVisitTarget(v) {
   const n = parseInt(v, 10);
   if (!(n >= 1 && n <= 7)) {
-    alert('Weekly Visit 目標次數須是 1 至 7 的整數。');
+    showAppAlert('Weekly Visit 目標次數須是 1 至 7 的整數。');
     renderWeeklyRuleCheckToggle();
     return;
   }
@@ -4606,25 +4709,26 @@ function copyShiftsFromPrev(studentIds) {
   });
 }
 
-function copyPrevRosterAll() {
+async function copyPrevRosterAll() {
   const n = getRosterDays().length;
-  if (!confirm('將上一段 ' + n + ' 日的更別複製到這段？已填寫的日子會被覆蓋。')) return;
+  if (!(await showAppConfirm('將上一段 ' + n + ' 日的更別複製到這段（全部學生）？這段已填寫的日子會被覆蓋。', { title: '複製更別？', confirmText: '複製並覆蓋', danger: true }))) return;
   pushHistory();
   copyShiftsFromPrev(data.students.map(s => s.id));
   save();
   renderRoster();
-  alert('已複製更別');
+  showToast('已複製更別（全部學生）。');
 }
 
-function copyPrevRosterStudent(id) {
+async function copyPrevRosterStudent(id) {
   const s = data.students.find(x => x.id === id);
   if (!s) return;
   const n = getRosterDays().length;
-  if (!confirm('將「' + s.name + '」上一段 ' + n + ' 日的更別複製到這段？已填寫的日子會被覆蓋。')) return;
+  if (!(await showAppConfirm('將「' + s.name + '」上一段 ' + n + ' 日的更別複製到這段？這段已填寫的日子會被覆蓋。', { title: '複製更別？', confirmText: '複製並覆蓋', danger: true }))) return;
   pushHistory();
   copyShiftsFromPrev([id]);
   save();
   renderRoster();
+  showToast('已複製「' + s.name + '」的更別。');
 }
 
 function timedShiftTypes() {
@@ -4657,18 +4761,18 @@ function saveShiftDefaults() {
     const end = endEl ? normalizeTimeCell(endEl.value) : '';
     if (!start || !end) {
       const t = SHIFT_TYPES.find(x => x.id === id);
-      return alert('請為「' + (t ? t.label : id) + '」填寫開始與結束時間');
+      return showAppAlert('請為「' + (t ? t.label : id) + '」填寫開始與結束時間');
     }
     next[id] = { start, end };
   }
   data.shiftDefaults = next;
   save();
   renderShiftDefaultsEditor();
-  alert('已儲存更別預設時間。已填寫在更表上的日子維持原來的時間，不會自動更改。');
+  showToast('已儲存更別預設時間。已填寫在更表上的日子維持原來的時間，不會自動更改。', 7000);
 }
 
-function restoreShiftDefaults() {
-  if (!confirm('恢復 A、P、N、D 更的原本時間？已填寫在更表上的日子不會更改。')) return;
+async function restoreShiftDefaults() {
+  if (!(await showAppConfirm('恢復 A、P、N、D 更的原本時間？已填寫在更表上的日子不會更改。', { title: '恢復更別時間？', confirmText: '恢復原本時間' }))) return;
   data.shiftDefaults = defaultShiftHours();
   save();
   renderShiftDefaultsEditor();
@@ -4762,17 +4866,17 @@ function onShiftTimeEdited() {
   persistPendingShift({ close: false, requireTimes: false });
 }
 
-function confirmClearShift(studentId, dateStr) {
+async function confirmClearShift(studentId, dateStr) {
   if (!studentId || !dateStr) return;
   const s = data.students.find(x => x.id === studentId);
   const existing = getStudentShift(studentId, dateStr);
   if (!existing) {
-    alert('這日尚未輸入更別。');
+    showAppAlert('這日尚未輸入更別。');
     return;
   }
   const who = s ? s.name : '學生';
   const when = formatDayLabel(dateFromStr(dateStr));
-  if (!confirm('確定清除「' + who + '」在 ' + when + ' 的更別？此日會變回未輸入。')) return;
+  if (!(await showAppConfirm('確定清除「' + who + '」在 ' + when + ' 的更別？此日會變回未輸入。', { title: '清除更別？', confirmText: '清除更別', danger: true }))) return;
   pushHistory();
   setStudentShift(studentId, dateStr, null);
   save();
@@ -5647,7 +5751,7 @@ function drawStudentSummaryCanvas(summary) {
 
 function openStudentSummary(id) {
   const s = getViewedStudents().find(x => String(x.id) === String(id));
-  if (!s) return alert('找不到這位學生');
+  if (!s) return showAppAlert('找不到這位學生');
   closeModal('studentModal');
   const summary = collectStudentSummary(s);
   lastSummaryCanvas = drawStudentSummaryCanvas(summary);
@@ -5686,19 +5790,19 @@ async function shareOrDownload(blob, filename) {
 }
 
 async function exportSummaryPng() {
-  if (!lastSummaryCanvas) return alert('請先開啟總結');
+  if (!lastSummaryCanvas) return showAppAlert('請先開啟總結');
   const blob = await new Promise(resolve => lastSummaryCanvas.toBlob(resolve, 'image/png'));
-  if (!blob) return alert('無法產生圖片');
+  if (!blob) return showAppAlert('無法產生圖片');
   await shareOrDownload(blob, summaryFileBase() + '.png');
 }
 
 async function exportSummaryPdf() {
-  if (!lastSummaryCanvas) return alert('請先開啟總結');
+  if (!lastSummaryCanvas) return showAppAlert('請先開啟總結');
   try {
     const blob = await canvasToPdfBlob(lastSummaryCanvas);
     await shareOrDownload(blob, summaryFileBase() + '.pdf');
   } catch (err) {
-    alert('無法產生 PDF：' + (err && err.message ? err.message : err));
+    showAppAlert('無法產生 PDF：' + (err && err.message ? err.message : err));
   }
 }
 
@@ -5857,17 +5961,17 @@ function saveWorkHours() {
   const endEl = document.getElementById('workHoursEnd');
   const start = startEl ? String(startEl.value || '').slice(0, 5) : '';
   const end = endEl ? String(endEl.value || '').slice(0, 5) : '';
-  if (parseHm(start) == null || parseHm(end) == null) return alert('請填寫開始與結束時間。');
-  if (parseHm(start) >= parseHm(end)) return alert('開始時間須早於結束時間。教師工作時間以同一日計算，例如 08:15–17:00。');
+  if (parseHm(start) == null || parseHm(end) == null) return showAppAlert('請填寫開始與結束時間。');
+  if (parseHm(start) >= parseHm(end)) return showAppAlert('開始時間須早於結束時間。教師工作時間以同一日計算，例如 08:15–17:00。');
   data.workHours = { start, end };
   save();
   renderWorkHoursEditor();
   renderSchedule();
-  alert('已儲存工作時間（' + start + '–' + end + '）。');
+  showToast('已儲存工作時間（' + start + '–' + end + '）。');
 }
 
-function restoreWorkHours() {
-  if (!confirm('恢復預設工作時間 08:15–17:00？')) return;
+async function restoreWorkHours() {
+  if (!(await showAppConfirm('恢復預設工作時間 08:15–17:00？', { title: '恢復工作時間？', confirmText: '恢復預設' }))) return;
   data.workHours = defaultWorkHours();
   save();
   renderWorkHoursEditor();
@@ -5968,7 +6072,7 @@ function exportWeekIcs() {
   const dateStrs = days.map(toDateStr);
   const events = (data.events || []).filter(e => dateStrs.includes(e.date))
     .slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
-  if (!events.length) { alert('本週沒有排程，未能匯出行事曆。'); return; }
+  if (!events.length) { showAppAlert('本週沒有排程，未能匯出行事曆。'); return; }
   const escIcs = t => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
   const utc = (date, mins) => {
     const d = new Date(date + 'T00:00:00+08:00');
@@ -6002,7 +6106,7 @@ function exportWeekIcs() {
   showToast('已匯出本週 ' + events.length + ' 項排程到 .ics 行事曆檔。');
 }
 
-function copyPrevWeekTimetable() {
+async function copyPrevWeekTimetable() {
   const destOffset = data.timetableWeekOffset || 0;
   const srcOffset = destOffset - 1;
   const srcDays = getWeekDates(srcOffset);
@@ -6010,13 +6114,13 @@ function copyPrevWeekTimetable() {
   const srcDates = srcDays.map(toDateStr);
   const destDates = destDays.map(toDateStr);
   const srcEvents = data.events.filter(e => srcDates.includes(e.date));
-  if (!srcEvents.length) return alert('上一週沒有可複製的項目。');
+  if (!srcEvents.length) return showAppAlert('上一週沒有可複製的項目。');
   const existing = data.events.filter(e => destDates.includes(e.date));
   let msg = '將「' + formatDayRange(srcDays[0], srcDays[6]) + '」的 ' + srcEvents.length + ' 個項目複製到「' + formatDayRange(destDays[0], destDays[6]) + '」？\n日期會對應調整（例如週一對週一）。';
   if (existing.length) {
     msg += '\n\n這週已有 ' + existing.length + ' 個項目，不會自動刪除；複製後可能出現重疊，請再檢查。';
   }
-  if (!confirm(msg)) return;
+  if (!(await showAppConfirm(msg, { title: '複製上一週時間表？', confirmText: '複製' }))) return;
   pushHistory();
   srcEvents.forEach((e, i) => {
     const idx = srcDates.indexOf(e.date);
@@ -6028,7 +6132,7 @@ function copyPrevWeekTimetable() {
   });
   save();
   renderSchedule();
-  alert('已複製上一週時間表。');
+  showToast('已複製上一週 ' + srcEvents.length + ' 個項目，請檢查有沒有重疊。', 7000);
 }
 
 function showFirstOpenTip() {
@@ -6119,12 +6223,12 @@ function openStartSemesterModal() {
   document.getElementById('startSemesterModal').classList.add('show');
 }
 
-function confirmStartSemester() {
+async function confirmStartSemester() {
   if (!ensureCurrentSemesterWritable('開始新學期')) return;
   const input = document.getElementById('newSemesterName');
   let newName = input ? input.value.trim() : '';
   if (!newName) {
-    alert('請先輸入新學期名稱。');
+    await showAppAlert('請先輸入新學期名稱。');
     if (input) input.focus();
     return;
   }
@@ -6135,7 +6239,7 @@ function confirmStartSemester() {
 
   if (hasStudents) {
     const msg = '將封存目前學期「' + (currentName || '未命名學期') + '」（' + nS + ' 位學生、' + nE + ' 項相關時間表），然後開始「' + newName + '」。\n\n舊學生、更表與相關訪視會留在封存中，可在「學生」頁上方的「選擇學期」查看或匯出。主題、工作時間、設定與未指定學生的時間表項目會留在本學期。\n\n確定開始新學期？';
-    if (!confirm(msg)) return;
+    if (!(await showAppConfirm(msg, { title: '開始新學期？', confirmText: '封存並開始新學期' }))) return;
     if (!Array.isArray(data.archives)) data.archives = [];
     data.archives.push({
       id: Date.now().toString(),
@@ -6148,7 +6252,7 @@ function confirmStartSemester() {
     data.events = data.events.filter(e => !isStudentLinkedEvent(e));
   } else if (currentName === newName) {
     closeModal('startSemesterModal');
-    alert('本學期名稱已是「' + newName + '」。現在可以新增學生。');
+    showToast('本學期名稱已是「' + newName + '」。現在可以新增學生。', 7000);
     return;
   }
 
@@ -6164,9 +6268,9 @@ function confirmStartSemester() {
   renderArchivesList();
   updateStorageStatus();
   if (hasStudents) {
-    alert('已封存「' + (currentName || '未命名學期') + '」，並開始「' + newName + '」。現在可以新增本學期學生。');
+    showToast('已封存「' + (currentName || '未命名學期') + '」，並開始「' + newName + '」。現在可以新增本學期學生。', 7000);
   } else {
-    alert('已開始「' + newName + '」。現在可以新增學生。');
+    showToast('已開始「' + newName + '」。現在可以新增學生。', 7000);
   }
 }
 
@@ -6201,9 +6305,9 @@ function updateDeleteSemesterButton() {
   if (btn) btn.textContent = arch ? '刪除此學期…' : '刪除本學期…';
 }
 
-function confirmDeleteViewedSemester() {
+async function confirmDeleteViewedSemester() {
   if (storageLoadError) {
-    alert('目前載入資料時發生問題，為免覆蓋原有資料，沒有刪除。請先到設定 → 資料管理匯出備份。');
+    showAppAlert('目前載入資料時發生問題，為免覆蓋原有資料，沒有刪除。請先到設定 → 資料管理匯出備份。');
     return;
   }
   const arch = getViewedArchive();
@@ -6213,7 +6317,7 @@ function confirmDeleteViewedSemester() {
     const eventCount = (arch.events || []).length;
     const label = archiveDisplayLabel(arch);
     const msg = '確定刪除已封存學期「' + label + '」？此操作不能復原。\n\n將會刪除：\n· ' + students.length + ' 位學生\n· 這些學生的更表（' + shiftCount + ' 日）\n· 此學期保存的時間表項目（' + eventCount + ' 項）\n\n本學期和其他已封存學期不會更改。';
-    if (!confirm(msg)) return;
+    if (!(await showAppConfirm(msg, { title: '刪除已封存學期？', confirmText: '刪除學期', danger: true }))) return;
     data.archives = (data.archives || []).filter(a => String(a.id) !== String(arch.id));
     if (String(viewingArchiveId) === String(arch.id)) viewingArchiveId = '';
     if (String(reviewingArchiveId) === String(arch.id)) reviewingArchiveId = '';
@@ -6221,12 +6325,12 @@ function confirmDeleteViewedSemester() {
     renderStudents();
     renderArchivesList();
     updateStorageStatus();
-    alert('已刪除已封存學期「' + label + '」。');
+    showToast('已刪除已封存學期「' + label + '」。');
     return;
   }
 
   if (!currentSemesterHasDeletableContent()) {
-    alert('本學期沒有可刪除的學生或名稱。');
+    showAppAlert('本學期沒有可刪除的學生或名稱。');
     return;
   }
   const students = data.students || [];
@@ -6238,7 +6342,7 @@ function confirmDeleteViewedSemester() {
     ? '沒有指定學生的時間表項目（' + unlinked + ' 項）會保留。'
     : '沒有指定學生的時間表項目會保留。';
   const msg = '確定刪除本學期「' + label + '」？此操作不能復原。\n\n將會刪除：\n· ' + students.length + ' 位學生\n· 這些學生的更表（' + shiftCount + ' 日）\n· 時間表中與這些學生有關的項目（' + eventCount + ' 項）\n· 本學期名稱\n\n已封存學期不會刪除。' + keepNote;
-  if (!confirm(msg)) return;
+  if (!(await showAppConfirm(msg, { title: '刪除本學期？', confirmText: '刪除本學期', danger: true }))) return;
   data.students = [];
   data.events = (data.events || []).filter(e => !isStudentLinkedEvent(e));
   data.semesterLabel = '';
@@ -6251,7 +6355,7 @@ function confirmDeleteViewedSemester() {
   if (typeof renderSchedule === 'function') renderSchedule();
   if (typeof renderRoster === 'function') renderRoster();
   updateStorageStatus();
-  alert('已刪除本學期「' + label + '」。已封存學期仍保留。');
+  showToast('已刪除本學期「' + label + '」。已封存學期仍保留。', 7000);
 }
 
 const CLEAR_ALL_PHRASE = '清除所有資料';
@@ -6276,18 +6380,18 @@ function confirmClearAllData() {
   const input = document.getElementById('clearAllPhrase');
   const typed = input ? input.value.trim() : '';
   if (typed !== CLEAR_ALL_PHRASE) {
-    alert('請先輸入「清除所有資料」。');
+    showAppAlert('請先輸入「清除所有資料」。');
     return;
   }
   if (storageLoadError) {
-    alert('目前載入資料時發生問題，為免誤刪，沒有清除。請先到設定 → 資料管理匯出備份。');
+    showAppAlert('目前載入資料時發生問題，為免誤刪，沒有清除。請先到設定 → 資料管理匯出備份。');
     return;
   }
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_BACKUP_KEY);
   } catch (e) {
-    alert('無法清除儲存的資料。' + (e && e.message ? '（' + e.message + '）' : ''));
+    showAppAlert('無法清除儲存的資料。' + (e && e.message ? '（' + e.message + '）' : ''));
     return;
   }
   data = {
@@ -6361,14 +6465,14 @@ function exportArchive(id) {
   const filename = 'nurse_schedule_archive_' + safe + '_' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   shareOrDownload(blob, filename).catch(err => {
-    alert('無法匯出此學期：' + (err && err.message ? err.message : err));
+    showAppAlert('無法匯出此學期：' + (err && err.message ? err.message : err));
   });
 }
 
 async function exportFinishedSummaries() {
   const list = getViewedStudents().filter(isInternshipFinished);
-  if (!list.length) return alert('目前沒有實習已完的學生。');
-  if (!confirm('將依序匯出 ' + list.length + ' 位實習已完學生的總結圖片。每次可分享或儲存後，再繼續下一位。若中途取消，已匯出的不會撤回。\n\n確定開始？')) return;
+  if (!list.length) return showAppAlert('目前沒有實習已完的學生。');
+  if (!(await showAppConfirm('將依序匯出 ' + list.length + ' 位實習已完學生的總結圖片。每次可分享或儲存後，再繼續下一位。若中途取消，已匯出的不會撤回。', { title: '匯出實習總結？', confirmText: '開始匯出' }))) return;
   let done = 0;
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
@@ -6378,21 +6482,21 @@ async function exportFinishedSummaries() {
       lastSummaryName = s.name;
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!blob) {
-        alert('無法產生「' + s.name + '」的總結圖片。');
+        await showAppAlert('無法產生「' + s.name + '」的總結圖片。');
         continue;
       }
       const result = await shareOrDownload(blob, summaryFileBase() + '.png');
       if (result === 'aborted') {
-        alert('已停止匯出。已完成 ' + done + ' / ' + list.length + '。');
+        await showAppAlert('已停止匯出。已完成 ' + done + ' / ' + list.length + '。');
         return;
       }
       done += 1;
     } catch (err) {
-      alert('匯出「' + s.name + '」時發生問題：' + (err && err.message ? err.message : err));
+      await showAppAlert('匯出「' + s.name + '」時發生問題：' + (err && err.message ? err.message : err));
       return;
     }
   }
-  alert('已匯出 ' + done + ' 份實習總結。');
+  showToast('已匯出 ' + done + ' 份實習總結。');
 }
 
 
@@ -6401,30 +6505,30 @@ function importSemesterFile(e) {
   e.target.value = '';
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       let text = String(reader.result || '');
       if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
       const parsed = JSON.parse(text);
       if (!isDataRecord(parsed)) {
-        alert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
+        showAppAlert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
         return;
       }
       if (!(parsed.nurseScheduleArchive && parsed.archive)) {
         if (Array.isArray(parsed.students) || Array.isArray(parsed.archives) || Array.isArray(parsed.events)) {
-          alert('這是整份備份檔，不是單一個學期。請到「設定」→「資料管理」按「匯入備份」。');
+          showAppAlert('這是整份備份檔，不是單一個學期。請到「設定」→「資料管理」按「匯入備份」。');
           return;
         }
-        alert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
+        showAppAlert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
         return;
       }
       const arch = normalizeArchive(parsed.archive);
       if (!arch) {
-        alert('學期檔格式錯誤。');
+        showAppAlert('學期檔格式錯誤。');
         return;
       }
       if (storageLoadError) {
-        alert('目前載入資料時發生問題，為免覆蓋原有資料，沒有匯入。請先到設定 → 資料管理匯出備份。');
+        showAppAlert('目前載入資料時發生問題，為免覆蓋原有資料，沒有匯入。請先到設定 → 資料管理匯出備份。');
         return;
       }
       if (!Array.isArray(data.archives)) data.archives = [];
@@ -6433,7 +6537,7 @@ function importSemesterFile(e) {
       }
       const label = archiveDisplayLabel(arch);
       const n = Array.isArray(arch.students) ? arch.students.length : 0;
-      if (!confirm('將把「' + label + '」（' + n + ' 位學生）加入已封存學期，不會取代你目前的本學期資料。確定匯入？')) return;
+      if (!(await showAppConfirm('將把「' + label + '」（' + n + ' 位學生）加入已封存學期，不會取代你目前的本學期資料。', { title: '匯入學期？', confirmText: '匯入' }))) return;
       data.archives.push(arch);
       if (save() === false) {
         data.archives = data.archives.filter(a => a !== arch);
@@ -6442,12 +6546,12 @@ function importSemesterFile(e) {
       renderArchivesList();
       viewArchiveOnStudentPage(arch.id);
       updateStorageStatus();
-      alert('已匯入學期「' + label + '」。可在學生頁右上方的學期選單切換。');
+      showToast('已匯入學期「' + label + '」。可在學生頁右上方的學期選單切換。', 7000);
     } catch (err) {
-      alert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
+      showAppAlert('檔案格式錯誤：請使用「匯出此學期」產生的 JSON 檔。');
     }
   };
-  reader.onerror = () => alert('無法讀取這個檔案。');
+  reader.onerror = () => showAppAlert('無法讀取這個檔案。');
   reader.readAsText(file);
 }
 
@@ -6464,7 +6568,7 @@ function exportData() {
   shareOrDownload(blob, filename).then(result => {
     if (result && result !== 'aborted') markBackupExported();
   }).catch(err => {
-    alert('無法匯出備份：' + (err && err.message ? err.message : err));
+    showAppAlert('無法匯出備份：' + (err && err.message ? err.message : err));
   });
 }
 
@@ -6473,18 +6577,18 @@ function importData(e) {
   e.target.value = '';
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const parsed = JSON.parse(reader.result);
-      if (!isDataRecord(parsed)) return alert('檔案格式錯誤：請使用本工具「匯出備份」產生的 JSON 檔。');
+      if (!isDataRecord(parsed)) return showAppAlert('檔案格式錯誤：請使用本工具「匯出備份」產生的 JSON 檔。');
       if (parsed.nurseScheduleArchive && parsed.archive) {
         const arch = normalizeArchive(parsed.archive);
-        if (!arch) return alert('封存檔格式錯誤。');
+        if (!arch) return showAppAlert('封存檔格式錯誤。');
         if (!Array.isArray(data.archives)) data.archives = [];
         if (data.archives.some(a => a.id === arch.id)) arch.id = Date.now().toString();
-        if (!confirm('將把「' + arch.label + '」（' + arch.students.length + ' 位學生）加入已封存學期，不會取代你目前的本學期資料。確定？')) return;
+        if (!(await showAppConfirm('將把「' + arch.label + '」（' + arch.students.length + ' 位學生）加入已封存學期，不會取代你目前的本學期資料。', { title: '匯入學期？', confirmText: '匯入' }))) return;
         if (storageLoadError) {
-          alert('目前載入資料時發生問題，為免覆蓋原有資料，沒有匯入。請先嘗試匯出備份。');
+          showAppAlert('目前載入資料時發生問題，為免覆蓋原有資料，沒有匯入。請先嘗試匯出備份。');
           return;
         }
         data.archives.push(arch);
@@ -6492,7 +6596,7 @@ function importData(e) {
         renderArchivesList();
         renderStudents();
         updateStorageStatus();
-        alert('已加入封存學期「' + arch.label + '」。');
+        showToast('已加入封存學期「' + arch.label + '」。', 7000);
         return;
       }
       const incS = Array.isArray(parsed.students) ? parsed.students.length : 0;
@@ -6503,14 +6607,14 @@ function importData(e) {
       const curA = Array.isArray(data.archives) ? data.archives.length : 0;
       if (hasUserData(data) || storageLoadError) {
         const msg = '匯入會取代這部手機上現有的資料（目前 ' + curS + ' 位學生、' + curE + ' 項時間表' + (curA ? '、' + curA + ' 個已封存學期' : '') + '）。\n備份檔有 ' + incS + ' 位學生、' + incE + ' 項時間表' + (incA ? '、' + incA + ' 個已封存學期' : '') + '。\n確定匯入？';
-        if (!confirm(msg)) return;
+        if (!(await showAppConfirm(msg, { title: '匯入備份？', confirmText: '取代並匯入', danger: true }))) return;
       }
       storageLoadError = false;
       data = parsed;
       save();
-      alert('匯入成功');
+      await showAppAlert('匯入成功，資料已取代這部手機原有的資料。');
       location.reload();
-    } catch { alert('檔案格式錯誤'); }
+    } catch { showAppAlert('檔案格式錯誤'); }
   };
   reader.readAsText(file);
 }
@@ -6549,7 +6653,7 @@ try {
   switchTab(data.lastTab || 'schedule');
   console.log('App loaded');
 } catch (err) {
-  alert('程式載入錯誤：' + err.message);
+  showAppAlert('程式載入錯誤：' + err.message);
   console.error(err);
 }
 

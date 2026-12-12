@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v41-activity-picker-scroll';
+const CACHE = 'nurse-schedule-v42-activity-flow';
 const ASSETS = [
   './',
   './index.html',

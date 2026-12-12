@@ -3992,11 +3992,11 @@ function renderEventTypePicker() {
     }
     if (q) items = items.filter(at => String(at.label || '').toLowerCase().includes(q));
     if (!items.length) return;
-    html += `<div class="picker-group-label">${esc(g.label)}</div>`;
+    // 唔用分組標題佔一行：全部選項順序排列，用完整名稱分辨考試／Coaching
     html += items.map(at => {
       const on = String(at.id) === String(selected);
       const tid = String(at.id).replace(/'/g, '');
-      return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="selectEventActivityType('${tid}')">${esc(pickerItemLabel(at.label, g.label))}</button>`;
+      return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="selectEventActivityType('${tid}')">${esc(at.label)}</button>`;
     }).join('');
   });
   box.innerHTML = html;

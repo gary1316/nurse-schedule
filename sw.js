@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v42-activity-flow';
+const CACHE = 'nurse-schedule-v43-event-location-badge';
 const ASSETS = [
   './',
   './index.html',

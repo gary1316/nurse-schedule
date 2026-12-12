@@ -639,6 +639,18 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 .event-item.conflict { border-left: 4px solid var(--danger); background: var(--danger-bg); padding-left: 8px; }
 .event-item .info { flex: 1; min-width: 0; cursor: pointer; }
+.event-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.event-location-badge {
+  flex-shrink: 0;
+  margin-right: 14px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--primary-muted);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
 .event-item .delete-btn {
   background: var(--danger);
   color: white;
@@ -3711,12 +3723,23 @@ function renderSchedule() {
           const conflictNote = conflicts.length > 0 ? `<br><small class="conflict-note">⚠ ${esc(conflicts[0])}</small>` : '';
           const at = data.activityTypes.find(a => a.id === e.type || a.label === e.typeLabel);
           const color = at && at.color ? at.color : '#d46a8a';
+          const loc = eventLocation(e);
+          // 副標題唔重複醫院／類型（地點放右上角、類型已在標題）：只留學生、病房、輪次、備註
+          const subParts = [];
+          if (stu) subParts.push(stu.name);
+          if (stu && stu.ward) subParts.push('病房 ' + stu.ward);
+          if (e.meetingKind) subParts.push(e.meetingKind);
+          if (eventCycleLabel(e)) subParts.push(eventCycleLabel(e));
+          if (e.note) subParts.push((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note);
           html += `<div class="swipe-container" data-event-id="${e.id}" title="向左滑可刪除">
             <div class="timeline-item event-item${conflictClass}" style="border-left: 4px solid ${color};" onclick="openEventModal(null, null, null, '${e.id}')">
               <div class="info">
-                <div style="font-weight:600;">${esc(e.start)}–${esc(end)}</div>
+                <div class="event-head">
+                  <div style="font-weight:600;">${esc(e.start)}–${esc(end)}</div>
+                  ${loc ? `<span class="event-location-badge">${esc(loc)}</span>` : ''}
+                </div>
                 <div style="color:${color}; font-weight:600;">${esc(e.typeLabel || e.type || '')}</div>
-                <small class="note-muted">${esc(formatStudentMeta(stu))}${eventLocation(e) ? ' · ' + esc(eventLocation(e)) : ''}${e.meetingKind ? ' · ' + esc(e.meetingKind) : ''}${eventCycleLabel(e) ? ' · ' + esc(eventCycleLabel(e)) : ''}${e.note ? ' · ' + esc((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note) : ''}</small>${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
+                ${subParts.length ? `<small class="note-muted">${esc(subParts.join(' · '))}</small>` : ''}${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
               </div>
             </div>
             <span class="swipe-hint" aria-hidden="true">‹</span>

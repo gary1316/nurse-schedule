@@ -12,3 +12,4 @@ For nursing teachers scheduling their timetables
 - 所有確認／提示改用自訂彈窗（取代原生 confirm/alert），刪除學生、刪除活動、複製上一週等在 in-app browser 同 PWA 都會顯示確認畫面。
 - 學生表單實習開始／結束日期改為同一行並排（開始在左、結束在右）。
 - 新增排程改為先揀日期同學生，再按學生類型同進度顯示建議項目；未揀學生不建議 Coaching／考試。
+- 由「＋」新增排程亦會按所選日期當日空閒時段同學生類型顯示建議。

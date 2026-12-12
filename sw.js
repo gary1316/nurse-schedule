@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v39-student-first-suggestions';
+const CACHE = 'nurse-schedule-v40-plus-suggestions';
 const ASSETS = [
   './',
   './index.html',

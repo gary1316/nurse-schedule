@@ -1555,7 +1555,7 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <div id="editSummary" class="edit-summary"></div>
     <input type="hidden" id="eventId">
     <label>日期</label>
-    <input type="date" id="eDate" onchange="updateDutyHint()">
+    <input type="date" id="eDate" onchange="updateDutyHint(); renderSuggestions();">
     <label>學生（考試／Coaching／Weekly Visit 必選）</label>
     <input type="hidden" id="eStudent" value="">
     <div id="eStudentPicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇學生"></div>
@@ -3805,9 +3805,35 @@ function renderSuggestions() {
   const suggestionsDiv = document.getElementById('suggestions');
   if (!suggestionsDiv) return;
   if (!suggestionContext) { suggestionsDiv.innerHTML = ''; return; }
+  suggestionsDiv.style.display = 'block';
   const studentId = (document.getElementById('eStudent') || {}).value || '';
   const stu = studentId ? (data.students || []).find(x => String(x.id) === String(studentId)) : null;
-  const suggestions = getSuggestions(suggestionContext.start, suggestionContext.maxDuration, studentId);
+  let suggestions;
+  if (suggestionContext.mode === 'day') {
+    // 由「＋」開啟：按所選日期當日所有空閒時段計建議，避開已有排程
+    const dateStr = (document.getElementById('eDate') || {}).value || '';
+    const dayEvents = (data.events || []).filter(e => e.date === dateStr);
+    const seen = new Set();
+    suggestions = [];
+    getFreeSlots(dayEvents).forEach(slot => {
+      const dur = slot.end - slot.start;
+      if (dur < 15) return;
+      getSuggestions(minutesToTime(slot.start), dur, studentId).forEach(s => {
+        const item = Object.assign({}, s);
+        if (!item.start && item.type !== 'result') {
+          item.start = minutesToTime(slot.start);
+          item.label = item.label + ' ' + item.start;
+        }
+        const key = [item.type, item.sub, item.start, item.duration, item.round || '', item.coachingNo || ''].join('|');
+        if (seen.has(key)) return;
+        seen.add(key);
+        suggestions.push(item);
+      });
+    });
+    suggestions.sort((a, b) => a.priority - b.priority || String(a.start || '').localeCompare(String(b.start || '')));
+  } else {
+    suggestions = getSuggestions(suggestionContext.start, suggestionContext.maxDuration, studentId);
+  }
   const title = stu
     ? ('俾「' + esc(stu.name) + '」嘅建議（按學生類型同進度）：')
     : '建議項目（先揀學生，會按佢嘅類型同進度建議 Coaching／考試）：';
@@ -4161,12 +4187,13 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
   suggestionsDiv.style.display = editId ? 'none' : 'block';
   suggestionsDiv.innerHTML = '';
 
-  suggestionContext = (!editId && preStart && maxDuration) ? { start: preStart, maxDuration } : null;
+  suggestionContext = editId ? null
+    : (preStart && maxDuration) ? { start: preStart, maxDuration }
+    : { mode: 'day' };
   if (suggestionContext) {
     renderSuggestions();
-    document.getElementById('eDuration').max = maxDuration;
-  } else if (!editId) {
-    document.getElementById('eDuration').removeAttribute('max');
+    if (maxDuration) document.getElementById('eDuration').max = maxDuration;
+    else document.getElementById('eDuration').removeAttribute('max');
   }
 
   showFormError('eventFormError', '');

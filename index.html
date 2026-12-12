@@ -547,6 +547,8 @@ input[type="date"]::-webkit-date-and-time-value {
   height: 100%;
   margin: 0;
   min-height: 0;
+  display: flex;
+  align-items: center;
 }
 input[type="date"]::-webkit-datetime-edit,
 input[type="date"]::-webkit-datetime-edit-fields-wrapper,
@@ -1486,18 +1488,18 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
       <button type="button" class="choice-btn" data-value="TWH" onclick="setStudentHospital('TWH')" aria-pressed="false">東華醫院 TWH</button>
       <button type="button" class="choice-btn" data-value="GH" onclick="setStudentHospital('GH')" aria-pressed="false">葛量洪醫院 GH</button>
     </div>
+    <label for="sWard">病房</label>
+    <input type="text" id="sWard" placeholder="例如：A8、ICU、8A">
     <div class="form-row">
       <div class="form-col">
-        <label for="sWard">病房</label>
-        <input type="text" id="sWard" placeholder="例如：A8、ICU、8A">
+        <label for="sStartDate">實習開始日期</label>
+        <input type="date" id="sStartDate">
       </div>
       <div class="form-col">
         <label for="sEndDate">實習結束日期</label>
         <input type="date" id="sEndDate">
       </div>
     </div>
-    <label for="sStartDate">實習開始日期</label>
-    <input type="date" id="sStartDate">
     <label id="sExamTypeLabel">Coaching／考試類型</label>
     <input type="hidden" id="sExamType" value="">
     <div class="choice-grid" id="sExamTypeChoices" role="radiogroup" aria-labelledby="sExamTypeLabel">
@@ -1552,7 +1554,6 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <h2 id="eventModalTitle">新增排程</h2>
     <div id="editSummary" class="edit-summary"></div>
     <input type="hidden" id="eventId">
-    <div id="suggestions" style="margin-bottom:12px;"></div>
     <label>日期</label>
     <input type="date" id="eDate" onchange="updateDutyHint()">
     <label>學生（考試／Coaching／Weekly Visit 必選）</label>
@@ -1560,6 +1561,7 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <div id="eStudentPicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇學生"></div>
     <p class="hint" id="eExamTypeHint" hidden></p>
     <div id="dutyHint" class="duty-hint"></div>
+    <div id="suggestions" style="margin-bottom:12px;"></div>
     <label>活動項目</label>
     <input type="hidden" id="eType" value="">
     <div id="eTypePicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇活動項目"></div>
@@ -3736,7 +3738,8 @@ function getSuggestions(startTime, availableMinutes, studentId) {
   const stu = studentId ? (data.students || []).find(x => String(x.id) === String(studentId)) : null;
   const onlySub = stu ? effectiveExamType(stu, data.events) : '';
   const cycle = (stu && onlySub) ? examCycleState(stu.id, onlySub) : null;
-  const allowSub = sub => !onlySub || sub === onlySub;
+  // 先揀學生先提 Coaching／考試建議：未揀學生或學生未定類型時，不建議任何一科
+  const allowSub = sub => !!onlySub && sub === onlySub;
   const allowKind = (type, sub) => {
     if (!allowSub(sub)) return false;
     if (!cycle) return true;
@@ -3787,7 +3790,7 @@ function getSuggestions(startTime, availableMinutes, studentId) {
       duration: 0, priority: 0 });
   }
   if (availableMinutes >= 60) suggestions.push({ type: 'travel', sub: '', label: '交通時間（60分鐘）', duration: 60, priority: 3 });
-  if (availableMinutes >= 15) suggestions.push({ type: 'visit', sub: '', label: 'Weekly Visit（' + Math.min(30, availableMinutes) + '分鐘）', duration: Math.min(30, availableMinutes), priority: 3 });
+  if (stu && availableMinutes >= 15) suggestions.push({ type: 'visit', sub: '', label: 'Weekly Visit（' + Math.min(30, availableMinutes) + '分鐘）', duration: Math.min(30, availableMinutes), priority: 3 });
   if (availableMinutes >= 30) {
     suggestions.push({ type: 'lab', sub: '', label: 'Lab', duration: Math.min(60, availableMinutes), priority: 4 });
     suggestions.push({ type: 'meeting', sub: '', label: 'Meeting', duration: Math.min(60, availableMinutes), priority: 4 });
@@ -3803,9 +3806,13 @@ function renderSuggestions() {
   if (!suggestionsDiv) return;
   if (!suggestionContext) { suggestionsDiv.innerHTML = ''; return; }
   const studentId = (document.getElementById('eStudent') || {}).value || '';
+  const stu = studentId ? (data.students || []).find(x => String(x.id) === String(studentId)) : null;
   const suggestions = getSuggestions(suggestionContext.start, suggestionContext.maxDuration, studentId);
+  const title = stu
+    ? ('俾「' + esc(stu.name) + '」嘅建議（按學生類型同進度）：')
+    : '建議項目（先揀學生，會按佢嘅類型同進度建議 Coaching／考試）：';
   suggestionsDiv.innerHTML = suggestions.length
-    ? '<div class="suggestion-title">根據此時段建議：</div>' + suggestions.map(s =>
+    ? '<div class="suggestion-title">' + title + '</div>' + suggestions.map(s =>
         `<button class="suggestion-btn" onclick="applySuggestion('${s.type}', '${s.sub}', ${s.duration}, '${s.start || ''}', ${s.round || 0}, ${s.coachingNo || 0}, '${s.eventId || ''}')">${s.label}</button>`).join('')
     : '';
 }

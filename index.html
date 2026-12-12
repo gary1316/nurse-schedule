@@ -1493,15 +1493,24 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     </div>
     <label for="sStartDate">實習開始日期</label>
     <input type="date" id="sStartDate">
-    <label>考試成績（分科）</label>
+    <label id="sExamTypeLabel">Coaching／考試類型</label>
+    <input type="hidden" id="sExamType" value="">
+    <div class="choice-grid" id="sExamTypeChoices" role="radiogroup" aria-labelledby="sExamTypeLabel">
+      <button type="button" class="choice-btn" data-value="" onclick="setStudentExamType('')" aria-pressed="false">未定（可後補）</button>
+      <button type="button" class="choice-btn" data-value="AOM" onclick="setStudentExamType('AOM')" aria-pressed="false">派藥 AOM</button>
+      <button type="button" class="choice-btn" data-value="AT" onclick="setStudentExamType('AT')" aria-pressed="false">洗傷口 AT</button>
+      <button type="button" class="choice-btn" data-value="HFPE" onclick="setStudentExamType('HFPE')" aria-pressed="false">畢業試 HFPE</button>
+    </div>
+    <p class="hint">每名學生只做一種類型，Coaching 同考試都是同一種類。類型不需要必填，可以之後再補揀；考試不合格會重新 Coaching 1、2 再考試。</p>
+    <label>考試成績</label>
     <input type="hidden" id="sExamResult" value="">
     <p class="hint" id="sLegacyExamHint" hidden></p>
     <div class="form-row">
-      <div class="form-col"><label for="sScoreAOM">派藥 AOM</label>
+      <div class="form-col" id="sScoreColAOM"><label for="sScoreAOM">派藥 AOM</label>
         <select id="sScoreAOM"><option value="">未評</option><option value="PASS">合格</option><option value="FAIL">不合格</option></select></div>
-      <div class="form-col"><label for="sScoreAT">洗傷口 AT</label>
+      <div class="form-col" id="sScoreColAT"><label for="sScoreAT">洗傷口 AT</label>
         <select id="sScoreAT"><option value="">未評</option><option value="PASS">合格</option><option value="FAIL">不合格</option></select></div>
-      <div class="form-col"><label for="sScoreHFPE">HFPE</label>
+      <div class="form-col" id="sScoreColHFPE"><label for="sScoreHFPE">HFPE</label>
         <select id="sScoreHFPE"><option value="">未評</option><option value="PASS">合格</option><option value="FAIL">不合格</option></select></div>
     </div>
     <label>備註</label>
@@ -1544,18 +1553,38 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <label>學生（考試／Coaching／Weekly Visit 必選）</label>
     <input type="hidden" id="eStudent" value="">
     <div id="eStudentPicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇學生"></div>
+    <p class="hint" id="eExamTypeHint" hidden></p>
     <div id="dutyHint" class="duty-hint"></div>
     <label>活動項目</label>
     <input type="hidden" id="eType" value="">
     <div id="eTypePicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇活動項目"></div>
     <div id="typeDetails"></div>
     <div id="coachingNoWrap" hidden>
-      <label for="eCoachingNo">Coaching 次數</label>
-      <select id="eCoachingNo">
-        <option value="1">Coaching 1（第一次）</option>
-        <option value="2">Coaching 2（第二次）</option>
-      </select>
-      <p class="hint">考兩次 Coaching（mod）先可以考試，系統會自動建議下一次。</p>
+      <label>Coaching 輪次及次數</label>
+      <div class="form-row">
+        <div class="form-col"><label for="eRound">第幾輪</label>
+          <input type="number" id="eRound" value="1" min="1" step="1"></div>
+        <div class="form-col"><label for="eCoachingNo">Coaching 次數</label>
+          <select id="eCoachingNo">
+            <option value="1">Coaching 1（第一次）</option>
+            <option value="2">Coaching 2（第二次）</option>
+          </select></div>
+      </div>
+      <p class="hint" id="coachingRoundHint">每輪先做 Coaching 1、2 先可以考試；考試不合格，下一輪重新 Coaching 1、2。系統會自動建議正確輪次。</p>
+    </div>
+    <div id="examResultWrap" hidden>
+      <label>考試輪次及結果</label>
+      <div class="form-row">
+        <div class="form-col"><label for="eExamRound">第幾輪</label>
+          <input type="number" id="eExamRound" value="1" min="1" step="1"></div>
+        <div class="form-col"><label for="eExamResult">考試結果</label>
+          <select id="eExamResult">
+            <option value="">未有結果</option>
+            <option value="PASS">合格</option>
+            <option value="FAIL">不合格</option>
+          </select></div>
+      </div>
+      <p class="hint" id="examRoundHint">考試後請補填結果：不合格會開新一輪，重新 Coaching 1、2 再考試；合格後不用再排。</p>
     </div>
     <label for="eLocation">地點</label>
     <select id="eLocation">
@@ -1841,6 +1870,8 @@ function normalizeStudent(s) {
   s.ward = s.ward || '';
   s.studentNo = s.studentNo || '';
   s.startDate = typeof s.startDate === 'string' ? s.startDate : '';
+  // Coaching／考試類型：每名學生只做一種；舊學生沒有此欄位 = 未定（''），不壞資料。
+  s.examType = LEGACY_EXAM_KEYS.includes(s.examType) ? s.examType : '';
   s.endDate = typeof s.endDate === 'string' ? s.endDate : (s.endDate || '');
   // 分科成績：保留舊 examScores 內容；舊版只有整體 examResult 時亦保留，不遺失。
   s.examScores = normalizeExamScores(s);
@@ -1851,10 +1882,37 @@ function normalizeStudent(s) {
   return s;
 }
 
-function examSummary(s) {
+const EXAM_TYPE_LABELS = { AOM: '派藥 AOM', AT: '洗傷口 AT', HFPE: '畢業試 HFPE' };
+function examTypeLabel(sub) { return EXAM_TYPE_LABELS[sub] || sub || ''; }
+
+// 學生已定類型用該類型；未定時由現有 Coaching／考試活動推斷（只有一種才推斷）。
+function effectiveExamType(s, eventList) {
+  if (!s) return '';
+  if (LEGACY_EXAM_KEYS.includes(s.examType)) return s.examType;
+  const events = eventList || (typeof data !== 'undefined' ? data.events : []) || [];
+  const subs = new Set();
+  events.forEach(e => {
+    if (String(e.studentId) !== String(s.id)) return;
+    const kind = eventKind(e);
+    if ((kind.type === 'exam' || kind.type === 'coaching') && LEGACY_EXAM_KEYS.includes(kind.sub)) subs.add(kind.sub);
+  });
+  return subs.size === 1 ? Array.from(subs)[0] : '';
+}
+
+function examSummary(s, eventList) {
   if (!s) return '';
   const scores = normalizeExamScores(s);
-  const parts = LEGACY_EXAM_KEYS.filter(k => scores[k])
+  const only = effectiveExamType(s, eventList);
+  if (only && typeof assignExamCycle === 'function') {
+    const cyc = assignExamCycle(s.id, only, null, eventList || getViewedEvents());
+    const exams = cyc.rounds.map(r => r.exam).filter(Boolean);
+    const latest = exams[exams.length - 1];
+    if (latest && latest._result) {
+      return only + ' 第' + latest._round + '輪考試' + (latest._result === 'PASS' ? '合格' : '不合格');
+    }
+  }
+  const keys = only ? [only] : LEGACY_EXAM_KEYS;
+  const parts = keys.filter(k => scores[k])
     .map(k => k + ' ' + (scores[k] === 'PASS' ? '合格' : '不合格'));
   if (parts.length) return parts.join('、');
   const r = (s.examResult === 'PASS' || s.examResult === 'FAIL') ? s.examResult : '';
@@ -2160,50 +2218,168 @@ function kindLabel(kind) {
   return kind.type || '活動';
 }
 
-// 同一學生同一類型的 Coaching，按日期排序並編號：
-// 有 coachingNo 的用原編號；舊活動沒有編號時按日期順序補第 1、2 次。
-function coachingList(studentId, sub, excludeId, eventList) {
+// 多輪 Coaching／考試：每輪 Coaching 1 → Coaching 2 → 考試；
+// 考試不合格後開新一輪，重新 Coaching 1、2 再考試，可重複多輪直至合格。
+// 活動欄位：coaching/exam 用 round（第幾輪）；coaching 用 coachingNo（1/2）；
+// exam 用 examResult（''=未有結果 / PASS / FAIL）。舊活動沒有這些欄位時按日期順序推斷。
+function examResultOf(e) {
+  return (e && (e.examResult === 'PASS' || e.examResult === 'FAIL')) ? e.examResult : '';
+}
+function cmpCycleEvent(a, b) {
+  return String(a.date || '').localeCompare(String(b.date || ''))
+    || String(a.start || '').localeCompare(String(b.start || ''))
+    || String(a.id || '').localeCompare(String(b.id || ''));
+}
+function assignExamCycle(studentId, sub, excludeId, eventList) {
   const list = (eventList || data.events || [])
     .filter(e => String(e.studentId) === String(studentId)
       && String(e.id) !== String(excludeId == null ? '' : excludeId)
-      && eventKind(e).type === 'coaching' && eventKind(e).sub === sub)
+      && (eventKind(e).type === 'coaching' || eventKind(e).type === 'exam')
+      && eventKind(e).sub === sub)
     .map(e => Object.assign({}, e))
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
-  const used = new Set();
+    .sort(cmpCycleEvent);
+  const roundsMap = {};
+  const roundObj = r => roundsMap[r] || (roundsMap[r] = { round: r, coaching1: null, coaching2: null, exam: null });
+  let current = 1;
   list.forEach(e => {
-    const n = parseInt(e.coachingNo, 10);
-    e._assignedNo = (n === 1 || n === 2) ? n : null;
-    if (e._assignedNo) used.add(e._assignedNo);
+    const kind = eventKind(e);
+    const explicitRound = parseInt(e.round, 10);
+    let r = (explicitRound >= 1) ? explicitRound : null;
+    if (kind.type === 'coaching') {
+      let no = parseInt(e.coachingNo, 10);
+      no = (no === 1 || no === 2) ? no : null;
+      if (r == null) {
+        r = current;
+        // 舊資料推斷：本輪已有考試、或該次數已排、或兩次都排滿，就去下一輪。
+        while (true) {
+          const ro = roundsMap[r];
+          if (!ro) break;
+          if (ro.exam) { r++; continue; }
+          if (no && ro['coaching' + no]) { r++; continue; }
+          if (!no && ro.coaching1 && ro.coaching2) { r++; continue; }
+          break;
+        }
+      }
+      const ro = roundObj(r);
+      if (!no) no = !ro.coaching1 ? 1 : 2;
+      e._round = r;
+      e._assignedNo = no;
+      if (!ro['coaching' + no]) ro['coaching' + no] = e;
+      current = Math.max(current, r);
+    } else {
+      if (r == null) {
+        r = current;
+        while (roundsMap[r] && roundsMap[r].exam) r++;
+      }
+      const ro = roundObj(r);
+      e._round = r;
+      e._result = examResultOf(e);
+      if (!ro.exam) ro.exam = e;
+      current = Math.max(current, r);
+    }
   });
-  let next = 1;
-  list.forEach(e => {
-    if (e._assignedNo) return;
-    while (used.has(next)) next++;
-    e._assignedNo = next;
-    used.add(next);
-  });
-  return list;
+  const rounds = Object.keys(roundsMap).map(k => roundsMap[k]).sort((a, b) => a.round - b.round);
+  return { events: list, rounds };
 }
-
+function coachingList(studentId, sub, excludeId, eventList) {
+  return assignExamCycle(studentId, sub, excludeId, eventList).events
+    .filter(e => eventKind(e).type === 'coaching');
+}
+function examCycleState(studentId, sub, excludeId, eventList) {
+  const cyc = assignExamCycle(studentId, sub, excludeId, eventList);
+  const rounds = cyc.rounds;
+  const last = rounds.length ? rounds[rounds.length - 1] : null;
+  const passedRound = rounds.find(r => r.exam && r.exam._result === 'PASS') || null;
+  let next;
+  let status;
+  if (passedRound) {
+    next = { kind: 'passed', round: passedRound.round };
+    status = 'passed';
+  } else if (last && last.exam && !last.exam._result) {
+    next = { kind: 'result', round: last.round, exam: last.exam };
+    status = 'awaiting-result';
+  } else if (last && last.exam && last.exam._result === 'FAIL') {
+    next = { kind: 'coaching', round: last.round + 1, coachingNo: 1 };
+    status = 'in-progress';
+  } else {
+    const r = last ? last.round : 1;
+    const ro = last || { round: 1, coaching1: null, coaching2: null, exam: null };
+    if (!ro.coaching1) next = { kind: 'coaching', round: r, coachingNo: 1 };
+    else if (!ro.coaching2) next = { kind: 'coaching', round: r, coachingNo: 2 };
+    else next = { kind: 'exam', round: r };
+    status = 'in-progress';
+  }
+  const currentRound = next.round;
+  const cur = rounds.find(r => r.round === currentRound)
+    || { round: currentRound, coaching1: null, coaching2: null, exam: null };
+  const prev = rounds.find(r => r.round === currentRound - 1) || null;
+  return {
+    rounds, last, passedRound, status, next, currentRound, current: cur,
+    previousExam: (prev && prev.exam) ? prev.exam : null,
+    pendingExam: next.kind === 'result' ? next.exam : null
+  };
+}
 function nextCoachingNo(studentId, sub, excludeId) {
   if (!studentId || !sub) return 1;
-  const used = new Set(coachingList(studentId, sub, excludeId).map(e => e._assignedNo));
-  if (!used.has(1)) return 1;
-  if (!used.has(2)) return 2;
-  return 2;
+  const st = examCycleState(studentId, sub, excludeId);
+  return st.next.kind === 'coaching' ? st.next.coachingNo : 1;
 }
-
-function studentProgress(studentId, eventList) {
+function studentProgress(studentId, eventList, student) {
   const events = eventList || data.events || [];
-  return EXAM_SUBS.map(sub => {
-    const coaches = coachingList(studentId, sub, null, events);
-    const byNo = {};
-    coaches.forEach(e => { if (!byNo[e._assignedNo]) byNo[e._assignedNo] = e; });
-    const exams = events
-      .filter(e => String(e.studentId) === String(studentId) && eventKind(e).type === 'exam' && eventKind(e).sub === sub)
-      .slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
-    return { sub, coaching1: byNo[1] || null, coaching2: byNo[2] || null, exam: exams[0] || null };
+  const stu = student || (data.students || []).find(x => String(x.id) === String(studentId)) || null;
+  const only = stu ? effectiveExamType(stu, events) : '';
+  // 已知學生但類型未定又推斷不到：回傳空陣列，介面改顯示「未定類型」提示，不再列三科未排。
+  const subs = only ? [only] : (stu ? [] : EXAM_SUBS);
+  return subs.map(sub => {
+    const st = examCycleState(studentId, sub, null, events);
+    return {
+      sub,
+      round: st.currentRound,
+      rounds: st.rounds,
+      status: st.status,
+      next: st.next,
+      coaching1: st.current.coaching1,
+      coaching2: st.current.coaching2,
+      exam: st.current.exam,
+      previousExam: st.previousExam,
+      passedExam: st.passedRound ? st.passedRound.exam : null,
+      pendingExam: st.pendingExam
+    };
   });
+}
+function progressLineText(pr) {
+  const fmt = e => e ? (String(e.date || '').slice(5) + ' ' + e.start) : '未排';
+  let examText = fmt(pr.exam);
+  if (pr.exam && pr.exam._result === 'PASS') examText += ' 合格';
+  else if (pr.exam && pr.exam._result === 'FAIL') examText += ' 不合格';
+  else if (pr.exam) examText += '（未填結果）';
+  let line;
+  if (pr.status === 'passed') {
+    line = pr.sub + ' 第' + pr.round + '輪已合格：Coaching 1：' + fmt(pr.coaching1)
+      + ' · Coaching 2：' + fmt(pr.coaching2) + ' · 考試：' + examText;
+  } else {
+    line = pr.sub + ' 第' + pr.round + '輪：Coaching 1：' + fmt(pr.coaching1)
+      + ' · Coaching 2：' + fmt(pr.coaching2) + ' · 考試：' + examText;
+    if (pr.previousExam && pr.previousExam._result === 'FAIL') {
+      line += '（第' + pr.previousExam._round + '輪考試 ' + String(pr.previousExam.date || '').slice(5) + ' 不合格）';
+    }
+    if (pr.pendingExam) line += '，請編輯考試填合格／不合格';
+  }
+  return line;
+}
+function eventCycleLabel(e) {
+  if (!e || !e.studentId) return '';
+  const kind = eventKind(e);
+  if ((kind.type !== 'coaching' && kind.type !== 'exam') || !kind.sub) return '';
+  const assigned = assignExamCycle(e.studentId, kind.sub, null)
+    .events.find(x => String(x.id) === String(e.id));
+  const r = assigned ? assigned._round : (parseInt(e.round, 10) || 1);
+  if (kind.type === 'coaching') {
+    const no = assigned ? assigned._assignedNo : (e.coachingNo || '');
+    return '第' + r + '輪 Coaching ' + no;
+  }
+  const result = examResultOf(e);
+  return '第' + r + '輪考試' + (result === 'PASS' ? ' · 合格' : result === 'FAIL' ? ' · 不合格' : ' · 未填結果');
 }
 
 function eventLocation(ev) {
@@ -2236,6 +2412,13 @@ function validateEventRules(event, excludeId) {
 
   if ((kind.type === 'exam' || kind.type === 'coaching' || kind.type === 'visit') && !event.studentId) {
     errors.push(kindLabel(kind) + ' 必須選擇學生。');
+  }
+  // 每名學生只做一種類型：已定類型時 Coaching／考試不可排另一種（Weekly Visit 不受限）
+  if ((kind.type === 'exam' || kind.type === 'coaching') && event.studentId && kind.sub) {
+    const stu = (data.students || []).find(x => String(x.id) === String(event.studentId));
+    if (stu && EXAM_SUBS.includes(stu.examType) && stu.examType !== kind.sub) {
+      errors.push(stu.name + '是 ' + stu.examType + ' 類型，不可排 ' + kind.sub + (kind.type === 'coaching' ? ' Coaching' : ' 考試') + '。Coaching 同考試須與學生類型相同（' + examTypeLabel(stu.examType) + '）。');
+    }
   }
   if (kind.type === 'visit' && duration < 15) {
     errors.push('Weekly Visit 每次最少 15 分鐘（現時 ' + duration + ' 分鐘）。');
@@ -2273,29 +2456,81 @@ function validateEventRules(event, excludeId) {
     else errors.push('結束時間 ' + endLabel + ' 超出你的工作時間 ' + workHoursLabel() + '。');
   }
 
-  // Coaching 次序 / 重複 / 考試前置
-  if (kind.type === 'coaching' && event.studentId && kind.sub) {
-    const no = parseInt(event.coachingNo, 10);
-    if (no !== 1 && no !== 2) {
-      errors.push('請選擇這是 Coaching 1 還是 Coaching 2。');
-    } else {
-      const others = coachingList(event.studentId, kind.sub, excludeId != null ? excludeId : event.id);
-      const dup = others.find(e => e._assignedNo === no);
-      if (dup) errors.push('這位學生已排了 ' + kind.sub + ' Coaching ' + no + '（' + dup.date + ' ' + dup.start + '），不可重複排同一次。');
-      if (no === 2) {
-        const first = others.find(e => e._assignedNo === 1);
-        if (first && (first.date > event.date || (first.date === event.date && parseHm(first.start) >= start))) {
-          errors.push(kind.sub + ' Coaching 2 須在 Coaching 1 之後（Coaching 1 是 ' + first.date + ' ' + first.start + '）。');
+  // 多輪 Coaching／考試次序：每輪 C1 → C2 → 考試；fail 後開新一輪；合格後停。
+  if ((kind.type === 'coaching' || kind.type === 'exam') && event.studentId && kind.sub) {
+    const stu = (data.students || []).find(x => String(x.id) === String(event.studentId));
+    const who = stu ? stu.name : '這位學生';
+    const state = examCycleState(event.studentId, kind.sub, excludeId != null ? excludeId : event.id);
+    const rounds = state.rounds;
+    const roundOf = r => rounds.find(x => x.round === r) || null;
+    const original = (data.events || []).find(e => String(e.id) === String(event.id));
+    const isExistingCycleEvent = !!(original
+      && (eventKind(original).type === 'coaching' || eventKind(original).type === 'exam')
+      && eventKind(original).sub === kind.sub);
+    let r = parseInt(event.round, 10);
+    if (!(r >= 1)) {
+      // 舊活動／未填輪次：按目前狀態推斷所屬輪次。
+      r = state.next.round;
+      event.round = r;
+    }
+    const candKey = String(event.date) + ' ' + String(event.start);
+    const beforeCand = e => e && (String(e.date) + ' ' + String(e.start)) < candKey;
+    if (kind.type === 'exam' && event.examResult
+        && event.examResult !== 'PASS' && event.examResult !== 'FAIL') {
+      errors.push('考試結果只可選未有結果、合格或不合格。');
+    }
+    if (state.passedRound && !isExistingCycleEvent) {
+      errors.push(who + '的 ' + kind.sub + ' 已在第' + state.passedRound.round + '輪考試合格（'
+        + state.passedRound.exam.date + '），不用再排 ' + kind.sub + ' Coaching／考試。如要重考，請先把該考試結果改為不合格或未有結果。');
+    }
+    if (r > 1 && !state.passedRound) {
+      const prev = roundOf(r - 1);
+      if (!prev || !prev.exam) {
+        errors.push('第' + r + '輪須在第' + (r - 1) + '輪考試不合格後才可開始，現時第' + (r - 1) + '輪未有考試，不可跳去第' + r + '輪。');
+      } else if (!prev.exam._result) {
+        errors.push('第' + (r - 1) + '輪考試（' + prev.exam.date + '）未填結果，請先編輯該考試填合格／不合格；不合格才可開第' + r + '輪重新 Coaching 1、2。');
+      } else if (prev.exam._result === 'PASS' && !isExistingCycleEvent) {
+        errors.push(who + '的 ' + kind.sub + ' 已在第' + (r - 1) + '輪合格，不可開第' + r + '輪。');
+      }
+    }
+    const cur = roundOf(r) || { round: r, coaching1: null, coaching2: null, exam: null };
+    if (kind.type === 'coaching') {
+      const no = parseInt(event.coachingNo, 10);
+      if (no !== 1 && no !== 2) {
+        errors.push('請選擇這是第' + r + '輪 Coaching 1 還是 Coaching 2。');
+      } else {
+        const dup = cur['coaching' + no];
+        if (dup) {
+          errors.push(who + '已排了第' + r + '輪 ' + kind.sub + ' Coaching ' + no + '（' + dup.date + ' ' + dup.start + '），同一輪不可重複排同一次。');
+        }
+        if (no === 2 && !cur.coaching1) {
+          errors.push('第' + r + '輪尚欠 Coaching 1，須先排第' + r + '輪 Coaching 1，才可排 Coaching 2。');
+        }
+        if (no === 2 && cur.coaching1 && !beforeCand(cur.coaching1)) {
+          errors.push('第' + r + '輪 Coaching 2 須在 Coaching 1 之後（Coaching 1 是 ' + cur.coaching1.date + ' ' + cur.coaching1.start + '）。');
+        }
+        if (no === 1 && cur.coaching2 && !beforeCand({ date: event.date, start: event.start }) && String(cur.coaching2.date) + ' ' + String(cur.coaching2.start) <= candKey) {
+          errors.push('第' + r + '輪 Coaching 1 須在 Coaching 2 之前（Coaching 2 是 ' + cur.coaching2.date + ' ' + cur.coaching2.start + '）。');
+        }
+        if (cur.exam && String(cur.exam.date) + ' ' + String(cur.exam.start) <= candKey) {
+          if (cur.exam._result === 'FAIL') {
+            errors.push('第' + r + '輪考試已不合格（' + cur.exam.date + '），重新 Coaching 應排第' + (r + 1) + '輪 Coaching 1，不可再排第' + r + '輪。');
+          } else if (!cur.exam._result) {
+            errors.push('第' + r + '輪考試（' + cur.exam.date + '）未填結果，請先填合格／不合格；不合格才可開下一輪重新 Coaching 1、2。');
+          }
         }
       }
     }
-  }
-  if (kind.type === 'exam' && event.studentId && kind.sub) {
-    const coaches = coachingList(event.studentId, kind.sub, excludeId != null ? excludeId : event.id)
-      .filter(e => e.date < event.date || (e.date === event.date && parseHm(e.start) < start));
-    const doneNos = new Set(coaches.map(e => e._assignedNo).filter(n => n === 1 || n === 2));
-    if (doneNos.size < 2) {
-      errors.push('排 ' + kind.sub + ' 考試前須先完成兩次 Coaching（mod），現時只排了 ' + doneNos.size + ' 次，尚欠 ' + (2 - doneNos.size) + ' 次。');
+    if (kind.type === 'exam') {
+      if (cur.exam) {
+        errors.push(who + '已排了第' + r + '輪 ' + kind.sub + ' 考試（' + cur.exam.date + ' ' + cur.exam.start + '），同一輪不可重複排考試。');
+      }
+      const missing = [];
+      if (!cur.coaching1 || !beforeCand(cur.coaching1)) missing.push('Coaching 1');
+      if (!cur.coaching2 || !beforeCand(cur.coaching2)) missing.push('Coaching 2');
+      if (missing.length) {
+        errors.push('排第' + r + '輪 ' + kind.sub + ' 考試前，須先在本輪完成 Coaching 1 和 Coaching 2（上一輪的不算），現時尚欠本輪 ' + missing.join('、') + '，或該 Coaching 須排在考試之前。');
+      }
     }
   }
 
@@ -2471,6 +2706,7 @@ function studentTitleHtml(s) {
   const hospital = (s.hospital || '').trim();
   return '<div class="student-title"><strong>' + esc(s.name) + '</strong>' +
     (hospital ? ' <span class="badge">' + esc(hospital) + '</span>' : '') +
+    (EXAM_SUBS.includes(s.examType) ? ' <span class="badge">' + esc(s.examType) + '</span>' : '') +
     (finished ? '<span class="badge badge-done">實習已完</span>' : '') +
     '</div>';
 }
@@ -2482,7 +2718,7 @@ function studentMetaHtml(s, eventList) {
   const ward = (s.ward || '').trim();
   const startDate = (s.startDate || '').trim();
   const endDate = (s.endDate || '').trim();
-  const exam = examSummary(s);
+  const exam = examSummary(s, eventList);
   if (studentNo) metaRows.push(['學號', studentNo]);
   if (klass) metaRows.push(['班別', klass]);
   if (ward) metaRows.push(['病房', ward]);
@@ -2495,16 +2731,17 @@ function studentMetaHtml(s, eventList) {
       return '<span class="student-meta-label">' + esc(row[0]) + '</span><span class="student-meta-value">' + esc(row[1]) + '</span>';
     }).join('') + '</div>';
   }
-  const fmt = e => e ? (e.date.slice(5) + ' ' + e.start) : '未排';
-  const lines = studentProgress(s.id, eventList || getViewedEvents()).map(pr => {
-    let line = '<strong>' + pr.sub + '</strong> Coaching 1：' + fmt(pr.coaching1)
-      + ' · Coaching 2：' + fmt(pr.coaching2) + ' · 考試：' + fmt(pr.exam);
+  const progress = studentProgress(s.id, eventList || getViewedEvents(), s);
+  const lines = progress.map(pr => {
+    let line = esc(progressLineText(pr)).replace(esc(pr.sub), '<strong>' + esc(pr.sub) + '</strong>');
     const records = [pr.coaching1, pr.coaching2].filter(e => e && e.note)
       .map(e => 'Coaching ' + e._assignedNo + ' Record：' + e.note);
     if (records.length) line += '<br>' + esc(records.join('；'));
     return line;
   });
-  html += '<div class="progress-lines">' + lines.join('<br>') + '</div>';
+  html += '<div class="progress-lines">' + (lines.length
+    ? lines.join('<br>')
+    : '未定 Coaching／考試類型，請編輯學生選擇 AOM／AT／HFPE。') + '</div>';
   return html;
 }
 
@@ -2514,10 +2751,17 @@ function deadlineWarnings() {
   return (data.students || []).filter(s => s.endDate && s.endDate >= today && s.endDate <= limit)
     .map(s => {
       const missing = [];
-      studentProgress(s.id, data.events).forEach(pr => {
-        if (!pr.coaching1) missing.push(pr.sub + ' Coaching 1');
-        if (!pr.coaching2) missing.push(pr.sub + ' Coaching 2');
-        if (!pr.exam) missing.push(pr.sub + ' 考試');
+      const progress = studentProgress(s.id, data.events, s);
+      if (!progress.length) missing.push('Coaching／考試（類型未定，請先編輯學生選擇）');
+      progress.forEach(pr => {
+        if (pr.status === 'passed') return;
+        if (pr.pendingExam) {
+          missing.push(pr.sub + ' 第' + pr.round + '輪考試結果（請填合格／不合格）');
+          return;
+        }
+        if (!pr.coaching1) missing.push(pr.sub + ' 第' + pr.round + '輪 Coaching 1');
+        if (!pr.coaching2) missing.push(pr.sub + ' 第' + pr.round + '輪 Coaching 2');
+        if (!pr.exam) missing.push(pr.sub + ' 第' + pr.round + '輪考試');
       });
       return { student: s, missing };
     }).filter(x => x.missing.length);
@@ -2527,7 +2771,7 @@ function renderDeadlinePanel() {
   const items = deadlineWarnings();
   if (!items.length) return '';
   return '<div class="rule-panel warn"><h3>實習快完結，尚有未完成</h3><ul class="rule-list">'
-    + items.map(x => '<li><strong>' + esc(x.student.name) + '</strong>（' + esc(x.student.endDate) + ' 完結）：未排 ' + esc(x.missing.join('、')) + '</li>').join('')
+    + items.map(x => '<li><strong>' + esc(x.student.name) + '</strong>（' + esc(x.student.endDate) + ' 完結）：尚欠 ' + esc(x.missing.join('、')) + '</li>').join('')
     + '</ul></div>';
 }
 
@@ -2654,7 +2898,7 @@ function getVisibleStudents() {
   const q = (studentSearchQuery || '').trim().toLowerCase();
   if (q) {
     list = list.filter(s => {
-      const bits = [s.name, s.studentNo, s.class, s.hospital, s.ward, s.endDate, examSummary(s)];
+      const bits = [s.name, s.studentNo, s.class, s.hospital, s.ward, s.endDate, effectiveExamType(s, getViewedEvents()), examSummary(s, getViewedEvents())];
       return bits.join(' ').toLowerCase().includes(q);
     });
   }
@@ -3010,6 +3254,7 @@ function openStudentModal(id) {
     document.getElementById('sStudentNo').value = s.studentNo || '';
     document.getElementById('sClass').value = s.class || '';
     setStudentHospital(s.hospital || '');
+    setStudentExamType(effectiveExamType(s, data.events));
     document.getElementById('sWard').value = s.ward || '';
     document.getElementById('sStartDate').value = s.startDate || '';
     document.getElementById('sEndDate').value = s.endDate || '';
@@ -3023,6 +3268,7 @@ function openStudentModal(id) {
     document.getElementById('sStudentNo').value = '';
     document.getElementById('sClass').value = '';
     setStudentHospital('QMH');
+    setStudentExamType('');
     document.getElementById('sWard').value = '';
     document.getElementById('sStartDate').value = '';
     document.getElementById('sEndDate').value = '';
@@ -3054,6 +3300,18 @@ function setStudentHospital(code) {
   const el = document.getElementById('sHospital');
   if (el) el.value = code || '';
   updateChoiceGroup('sHospitalChoices', code || '');
+}
+
+function setStudentExamType(sub) {
+  const val = LEGACY_EXAM_KEYS.includes(sub) ? sub : '';
+  const el = document.getElementById('sExamType');
+  if (el) el.value = val;
+  updateChoiceGroup('sExamTypeChoices', val);
+  // 成績只顯示相關類型一格；其他類型舊成績保留在資料內，不清除。
+  LEGACY_EXAM_KEYS.forEach(k => {
+    const col = document.getElementById('sScoreCol' + k);
+    if (col) col.style.display = (!val || val === k) ? '' : 'none';
+  });
 }
 
 function setStudentExamResult(result) {
@@ -3157,6 +3415,7 @@ function saveStudent() {
     studentNo: document.getElementById('sStudentNo').value.trim(),
     class: document.getElementById('sClass').value.trim(),
     hospital: document.getElementById('sHospital').value,
+    examType: LEGACY_EXAM_KEYS.includes(document.getElementById('sExamType').value) ? document.getElementById('sExamType').value : '',
     ward: document.getElementById('sWard').value.trim(),
     startDate: document.getElementById('sStartDate').value,
     endDate: document.getElementById('sEndDate').value,
@@ -3174,6 +3433,19 @@ function saveStudent() {
   if (student.startDate && student.endDate && student.startDate > student.endDate) {
     showFormError('studentFormError', '未能儲存：實習開始日期（' + student.startDate + '）不可遲於結束日期（' + student.endDate + '）。');
     return;
+  }
+  // 改類型時若已有另一類型的 Coaching／考試，封鎖儲存，避免資料不一致；須先處理那些活動。
+  if (student.examType && existing.id) {
+    const conflicts = (data.events || []).filter(e => {
+      if (String(e.studentId) !== String(id)) return false;
+      const kind = eventKind(e);
+      return (kind.type === 'exam' || kind.type === 'coaching') && kind.sub && kind.sub !== student.examType;
+    });
+    if (conflicts.length) {
+      const kinds = Array.from(new Set(conflicts.map(e => eventKind(e).sub))).join('、');
+      showFormError('studentFormError', '未能儲存：' + student.name + '已有 ' + conflicts.length + ' 項 ' + kinds + ' Coaching／考試，不可改為 ' + student.examType + ' 類型。請先在時間表刪除或更改那些活動，或保留原有類型。');
+      return;
+    }
   }
   showFormError('studentFormError', '');
   const idx = data.students.findIndex(s => s.id === id);
@@ -3352,7 +3624,7 @@ function renderSchedule() {
               <div class="info">
                 <div style="font-weight:600;">${esc(e.start)}–${esc(end)}</div>
                 <div style="color:${color}; font-weight:600;">${esc(e.typeLabel || e.type || '')}</div>
-                <small class="note-muted">${esc(formatStudentMeta(stu))}${eventLocation(e) ? ' · ' + esc(eventLocation(e)) : ''}${e.meetingKind ? ' · ' + esc(e.meetingKind) : ''}${e.coachingNo ? ' · Coaching ' + esc(e.coachingNo) : ''}${e.note ? ' · ' + esc((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note) : ''}</small>${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
+                <small class="note-muted">${esc(formatStudentMeta(stu))}${eventLocation(e) ? ' · ' + esc(eventLocation(e)) : ''}${e.meetingKind ? ' · ' + esc(e.meetingKind) : ''}${eventCycleLabel(e) ? ' · ' + esc(eventCycleLabel(e)) : ''}${e.note ? ' · ' + esc((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note) : ''}</small>${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
               </div>
             </div>
             <span class="swipe-hint" aria-hidden="true">‹</span>
@@ -3375,7 +3647,24 @@ function renderSchedule() {
   bindDeleteButtons();
 }
 
-function getSuggestions(startTime, availableMinutes) {
+function getSuggestions(startTime, availableMinutes, studentId) {
+  const stu = studentId ? (data.students || []).find(x => String(x.id) === String(studentId)) : null;
+  const onlySub = stu ? effectiveExamType(stu, data.events) : '';
+  const cycle = (stu && onlySub) ? examCycleState(stu.id, onlySub) : null;
+  const allowSub = sub => !onlySub || sub === onlySub;
+  const allowKind = (type, sub) => {
+    if (!allowSub(sub)) return false;
+    if (!cycle) return true;
+    if (cycle.next.kind === 'coaching') return type === 'coaching';
+    if (cycle.next.kind === 'exam') return type === 'exam';
+    return false; // 已合格或考試未填結果：不再建議 Coaching／考試
+  };
+  const cyclePrefix = type => cycle
+    ? ('第' + cycle.next.round + '輪' + (type === 'coaching' ? ' Coaching ' + cycle.next.coachingNo : '考試') + ' · ')
+    : '';
+  const cycleFields = type => cycle
+    ? { round: cycle.next.round, coachingNo: type === 'coaching' ? cycle.next.coachingNo : null }
+    : {};
   if (!startTime || !availableMinutes || availableMinutes < 15) return [];
   const freeStart = timeToMinutes(startTime);
   const freeEnd = freeStart + availableMinutes;
@@ -3386,26 +3675,31 @@ function getSuggestions(startTime, availableMinutes) {
     return (st + dur <= Math.min(freeEnd, we)) ? st : null;
   };
   // AOM 只可 10:00 / 16:00 開始
-  [600, 960].forEach(t => {
+  if (allowSub('AOM')) [600, 960].forEach(t => {
     const st = exact(t, 90);
-    if (st != null) suggestions.push({ type: 'exam', sub: 'AOM', label: '考試 · 派藥 AOM ' + minutesToTime(st) + '（90分鐘）', duration: 90, priority: 1, start: minutesToTime(st) });
+    if (st != null && allowKind('exam', 'AOM')) suggestions.push(Object.assign({ type: 'exam', sub: 'AOM', label: cyclePrefix('exam') + '考試 · 派藥 AOM ' + minutesToTime(st) + '（90分鐘）', duration: 90, priority: 1, start: minutesToTime(st) }, cycleFields('exam')));
     const sc = exact(t, 30);
-    if (sc != null) suggestions.push({ type: 'coaching', sub: 'AOM', label: 'Coaching · 派藥 AOM ' + minutesToTime(sc) + '（30分鐘）', duration: 30, priority: 2, start: minutesToTime(sc) });
+    if (sc != null && allowKind('coaching', 'AOM')) suggestions.push(Object.assign({ type: 'coaching', sub: 'AOM', label: cyclePrefix('coaching') + 'Coaching · 派藥 AOM ' + minutesToTime(sc) + '（30分鐘）', duration: 30, priority: 2, start: minutesToTime(sc) }, cycleFields('coaching')));
   });
   // AT 須在 08:30–10:30 內完成
   const atStart = windowStart(510, 630, 45);
-  if (atStart != null) {
-    suggestions.push({ type: 'exam', sub: 'AT', label: '考試 · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 1, start: minutesToTime(atStart) });
-    suggestions.push({ type: 'coaching', sub: 'AT', label: 'Coaching · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 2, start: minutesToTime(atStart) });
+  if (allowSub('AT') && atStart != null) {
+    if (allowKind('exam', 'AT')) suggestions.push(Object.assign({ type: 'exam', sub: 'AT', label: cyclePrefix('exam') + '考試 · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 1, start: minutesToTime(atStart) }, cycleFields('exam')));
+    if (allowKind('coaching', 'AT')) suggestions.push(Object.assign({ type: 'coaching', sub: 'AT', label: cyclePrefix('coaching') + 'Coaching · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 2, start: minutesToTime(atStart) }, cycleFields('coaching')));
   }
   // HFPE 考試只可三個固定開始時間
-  [510, 570, 630].forEach(t => {
+  if (allowSub('HFPE')) [510, 570, 630].forEach(t => {
     const st = exact(t, 60);
-    if (st != null) suggestions.push({ type: 'exam', sub: 'HFPE', label: '考試 · HFPE ' + minutesToTime(st) + '（60分鐘）', duration: 60, priority: 1, start: minutesToTime(st) });
+    if (st != null && allowKind('exam', 'HFPE')) suggestions.push(Object.assign({ type: 'exam', sub: 'HFPE', label: cyclePrefix('exam') + '考試 · HFPE ' + minutesToTime(st) + '（60分鐘）', duration: 60, priority: 1, start: minutesToTime(st) }, cycleFields('exam')));
   });
   const hfpeCoach = windowStart(510, 990, 90);
-  if (hfpeCoach != null) {
-    suggestions.push({ type: 'coaching', sub: 'HFPE', label: 'Coaching · 畢業試 HFPE ' + minutesToTime(hfpeCoach) + '（90分鐘）', duration: 90, priority: 2, start: minutesToTime(hfpeCoach) });
+  if (allowSub('HFPE') && hfpeCoach != null) {
+    if (allowKind('coaching', 'HFPE')) suggestions.push(Object.assign({ type: 'coaching', sub: 'HFPE', label: cyclePrefix('coaching') + 'Coaching · 畢業試 HFPE ' + minutesToTime(hfpeCoach) + '（90分鐘）', duration: 90, priority: 2, start: minutesToTime(hfpeCoach) }, cycleFields('coaching')));
+  }
+  if (cycle && cycle.next.kind === 'result') {
+    suggestions.push({ type: 'result', sub: onlySub, eventId: cycle.pendingExam.id, round: cycle.next.round,
+      label: '請先填第' + cycle.next.round + '輪 ' + onlySub + ' 考試結果（' + cycle.pendingExam.date + '，點此編輯考試）',
+      duration: 0, priority: 0 });
   }
   if (availableMinutes >= 60) suggestions.push({ type: 'travel', sub: '', label: '交通時間（60分鐘）', duration: 60, priority: 3 });
   if (availableMinutes >= 15) suggestions.push({ type: 'visit', sub: '', label: 'Weekly Visit（' + Math.min(30, availableMinutes) + '分鐘）', duration: Math.min(30, availableMinutes), priority: 3 });
@@ -3418,12 +3712,31 @@ function getSuggestions(startTime, availableMinutes) {
   return suggestions.sort((a, b) => a.priority - b.priority || String(a.start || '').localeCompare(String(b.start || '')));
 }
 
-function applySuggestion(type, sub, duration, start) {
+let suggestionContext = null;
+function renderSuggestions() {
+  const suggestionsDiv = document.getElementById('suggestions');
+  if (!suggestionsDiv) return;
+  if (!suggestionContext) { suggestionsDiv.innerHTML = ''; return; }
+  const studentId = (document.getElementById('eStudent') || {}).value || '';
+  const suggestions = getSuggestions(suggestionContext.start, suggestionContext.maxDuration, studentId);
+  suggestionsDiv.innerHTML = suggestions.length
+    ? '<div class="suggestion-title">根據此時段建議：</div>' + suggestions.map(s =>
+        `<button class="suggestion-btn" onclick="applySuggestion('${s.type}', '${s.sub}', ${s.duration}, '${s.start || ''}', ${s.round || 0}, ${s.coachingNo || 0}, '${s.eventId || ''}')">${s.label}</button>`).join('')
+    : '';
+}
+
+function applySuggestion(type, sub, duration, start, round, coachingNo, eventId) {
+  if (type === 'result' && eventId) { openEventModal(null, null, null, eventId); return; }
   const matched = data.activityTypes.find(a => a.type === type && (a.sub === sub || !sub));
   if (matched) setEventActivityType(matched.id);
   if (start) document.getElementById('eStart').value = start;
   document.getElementById('eDuration').value = duration;
   onActivityTypeChange(true);
+  if (round) {
+    const rEl = document.getElementById(type === 'exam' ? 'eExamRound' : 'eRound');
+    if (rEl) rEl.value = String(round);
+  }
+  if (coachingNo) document.getElementById('eCoachingNo').value = String(coachingNo);
   onEventTimeFieldChange('duration');
   const suggestionsDiv = document.getElementById('suggestions');
   if (suggestionsDiv) suggestionsDiv.style.display = 'none';
@@ -3459,7 +3772,29 @@ function activityTypeGroups() {
 function setEventStudent(id) {
   const el = document.getElementById('eStudent');
   if (el) el.value = id || '';
+  const stu = id ? (data.students || []).find(x => String(x.id) === String(id)) : null;
+  const onlySub = stu ? effectiveExamType(stu, data.events) : '';
+  const hint = document.getElementById('eExamTypeHint');
+  if (hint) {
+    hint.hidden = !onlySub;
+    hint.textContent = onlySub ? (stu.name + '：' + examTypeLabel(onlySub) + ' 類型，Coaching／考試只可排 ' + onlySub + '。') : '';
+  }
+  // 已揀了另一類型的 Coaching／考試時，自動轉去該學生類型的同一種活動。
+  if (onlySub) {
+    const typeEl = document.getElementById('eType');
+    const at = typeEl ? (data.activityTypes || []).find(a => a.id === typeEl.value) : null;
+    const kind = at ? activityKindOf(at) : null;
+    if (kind && (kind.type === 'exam' || kind.type === 'coaching') && kind.sub && kind.sub !== onlySub) {
+      const matched = (data.activityTypes || []).find(a => {
+        const k = activityKindOf(a);
+        return k.type === kind.type && k.sub === onlySub;
+      });
+      if (matched) { setEventActivityType(matched.id); onActivityTypeChange(); }
+    }
+  }
   renderEventStudentPicker();
+  renderEventTypePicker();
+  renderSuggestions();
   refreshEventTypeFields(false);
   updateDutyHint();
 }
@@ -3490,7 +3825,8 @@ function renderEventStudentPicker() {
   }
   html += list.map(s => {
     const on = String(s.id) === String(selected);
-    const sub = s.hospital ? (' · ' + s.hospital) : '';
+    const typeSub = effectiveExamType(s, data.events);
+    const sub = (s.hospital ? (' · ' + s.hospital) : '') + (typeSub ? (' · ' + typeSub) : '');
     const sid = String(s.id).replace(/'/g, '');
     return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="setEventStudent('${sid}')">${esc(s.name)}${esc(sub)}</button>`;
   }).join('');
@@ -3523,8 +3859,14 @@ function renderEventTypePicker() {
     const tid = String(selected).replace(/'/g, '');
     html += `<button type="button" class="choice-btn active" aria-pressed="true" onclick="selectEventActivityType('${tid}')">${esc(extra)}</button>`;
   }
+  const selStuId = (document.getElementById('eStudent') || {}).value || '';
+  const selStu = selStuId ? (data.students || []).find(x => String(x.id) === String(selStuId)) : null;
+  const onlySub = selStu ? effectiveExamType(selStu, data.events) : '';
   groups.forEach(g => {
     let items = byKey[g.key] || [];
+    if (onlySub && (g.key === 'exam' || g.key === 'coaching')) {
+      items = items.filter(at => activityKindOf(at).sub === onlySub || String(at.id) === String(selected));
+    }
     if (q) items = items.filter(at => String(at.label || '').toLowerCase().includes(q));
     if (!items.length) return;
     html += `<div class="picker-group-label">${esc(g.label)}</div>`;
@@ -3549,6 +3891,8 @@ function formatStudentMeta(stu) {
   const parts = [];
   if (stu.name) parts.push(stu.name);
   if (stu.hospital) parts.push(stu.hospital);
+  const stuType = effectiveExamType(stu, data.events);
+  if (stuType) parts.push(stuType);
   if (stu.ward) parts.push('病房 ' + stu.ward);
   return parts.join(' · ');
 }
@@ -3566,10 +3910,49 @@ function refreshEventTypeFields(snapTime) {
   const kind = at ? activityKindOf(at) : { type: '', sub: '' };
   const coachWrap = document.getElementById('coachingNoWrap');
   if (coachWrap) coachWrap.hidden = kind.type !== 'coaching';
-  if (kind.type === 'coaching') {
-    const sel = document.getElementById('eCoachingNo');
-    const editId = document.getElementById('eventId').value;
-    if (sel && !editId) sel.value = String(nextCoachingNo(document.getElementById('eStudent').value, kind.sub, null));
+  const examWrap = document.getElementById('examResultWrap');
+  if (examWrap) examWrap.hidden = kind.type !== 'exam';
+  const editIdNow = document.getElementById('eventId').value;
+  const stuIdNow = document.getElementById('eStudent').value;
+  if (!editIdNow && stuIdNow && kind.sub && (kind.type === 'coaching' || kind.type === 'exam')) {
+    const st = examCycleState(stuIdNow, kind.sub);
+    if (kind.type === 'coaching') {
+      const sel = document.getElementById('eCoachingNo');
+      const rEl = document.getElementById('eRound');
+      if (st.next.kind === 'coaching') {
+        if (rEl) rEl.value = String(st.next.round);
+        if (sel) sel.value = String(st.next.coachingNo);
+      } else if (st.next.kind === 'exam') {
+        if (rEl) rEl.value = String(st.next.round);
+        if (sel) sel.value = '2';
+      } else if (st.next.kind === 'result') {
+        if (rEl) rEl.value = String(st.next.round + 1);
+        if (sel) sel.value = '1';
+      } else if (st.next.kind === 'passed') {
+        if (rEl) rEl.value = String(st.next.round);
+        if (sel) sel.value = '1';
+      }
+      const hint = document.getElementById('coachingRoundHint');
+      if (hint) hint.textContent = st.next.kind === 'coaching'
+        ? '系統建議：第' + st.next.round + '輪 Coaching ' + st.next.coachingNo + '。每輪 Coaching 1、2 後考試；不合格下一輪重新 Coaching 1、2。'
+        : st.next.kind === 'result'
+          ? '第' + st.next.round + '輪考試未填結果，請先填合格／不合格；不合格才可開下一輪。'
+          : st.next.kind === 'passed'
+            ? '這位學生已合格，不用再排 Coaching。'
+            : '本輪 Coaching 已排齊，下一步是考試。';
+    }
+    if (kind.type === 'exam') {
+      const rEl = document.getElementById('eExamRound');
+      if (rEl) rEl.value = String(st.next.round);
+      const hint = document.getElementById('examRoundHint');
+      if (hint) hint.textContent = st.next.kind === 'exam'
+        ? '系統建議：第' + st.next.round + '輪考試。考試後請補填結果；不合格會開新一輪重新 Coaching 1、2。'
+        : st.next.kind === 'coaching'
+          ? '本輪尚欠 Coaching ' + st.next.coachingNo + '，排齊 Coaching 1、2 先可考試。'
+          : st.next.kind === 'result'
+            ? '第' + st.next.round + '輪考試未填結果，請編輯該考試補填。'
+            : '這位學生已合格，不用再排考試。';
+    }
   }
   const meetWrap = document.getElementById('meetingKindWrap');
   if (meetWrap) meetWrap.hidden = kind.type !== 'meeting';
@@ -3636,10 +4019,13 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
       document.getElementById('eLocation').value = ev.location || '';
       document.getElementById('eMeetingKind').value = ev.meetingKind || '';
       document.getElementById('eZoomUrl').value = ev.zoomUrl || '';
-      const assigned = (eventKind(ev).type === 'coaching' && ev.studentId)
-        ? (coachingList(ev.studentId, eventKind(ev).sub, null).find(x => String(x.id) === String(ev.id)) || {})._assignedNo
+      const assignedEv = ((eventKind(ev).type === 'coaching' || eventKind(ev).type === 'exam') && ev.studentId)
+        ? assignExamCycle(ev.studentId, eventKind(ev).sub, null).events.find(x => String(x.id) === String(ev.id))
         : null;
-      document.getElementById('eCoachingNo').value = String(ev.coachingNo || assigned || 1);
+      document.getElementById('eCoachingNo').value = String(ev.coachingNo || (assignedEv && assignedEv._assignedNo) || 1);
+      document.getElementById('eRound').value = String(ev.round || (assignedEv && assignedEv._round) || 1);
+      document.getElementById('eExamRound').value = String(ev.round || (assignedEv && assignedEv._round) || 1);
+      document.getElementById('eExamResult').value = examResultOf(ev);
       selectedStudentId = ev.studentId ? String(ev.studentId) : '';
       const matched = matchActivityType(ev);
       if (matched) {
@@ -3667,6 +4053,9 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
     document.getElementById('eMeetingKind').value = '';
     document.getElementById('eZoomUrl').value = '';
     document.getElementById('eCoachingNo').value = '1';
+    document.getElementById('eRound').value = '1';
+    document.getElementById('eExamRound').value = '1';
+    document.getElementById('eExamResult').value = '';
     selectedStudentId = '';
   }
 
@@ -3680,14 +4069,9 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
   suggestionsDiv.style.display = editId ? 'none' : 'block';
   suggestionsDiv.innerHTML = '';
 
-  if (!editId && preStart && maxDuration) {
-    const suggestions = getSuggestions(preStart, maxDuration);
-    if (suggestions.length > 0) {
-      suggestionsDiv.innerHTML = '<div class="suggestion-title">根據此時段建議：</div>' +
-        suggestions.map(s => 
-          `<button class="suggestion-btn" onclick="applySuggestion('${s.type}', '${s.sub}', ${s.duration}, '${s.start || ''}')">${s.label}</button>`
-        ).join('');
-    }
+  suggestionContext = (!editId && preStart && maxDuration) ? { start: preStart, maxDuration } : null;
+  if (suggestionContext) {
+    renderSuggestions();
     document.getElementById('eDuration').max = maxDuration;
   } else if (!editId) {
     document.getElementById('eDuration').removeAttribute('max');
@@ -3695,6 +4079,14 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
 
   showFormError('eventFormError', '');
   showFormError('eventFormWarning', '');
+  const hintStu = selectedStudentId ? (data.students || []).find(x => String(x.id) === String(selectedStudentId)) : null;
+  const hintSub = hintStu ? effectiveExamType(hintStu, data.events) : '';
+  const typeHint = document.getElementById('eExamTypeHint');
+  if (typeHint) {
+    typeHint.hidden = !hintSub;
+    typeHint.textContent = hintSub ? (hintStu.name + '：' + examTypeLabel(hintSub) + ' 類型，Coaching／考試只可排 ' + hintSub + '。') : '';
+  }
+  renderEventTypePicker();
   refreshEventTypeFields(false);
   updateDutyHint();
   document.getElementById('eventModal').classList.add('show');
@@ -3739,8 +4131,19 @@ function saveEvent() {
       meetingKind: kind.type === 'meeting' ? document.getElementById('eMeetingKind').value : '',
       zoomUrl: kind.type === 'zoom' ? document.getElementById('eZoomUrl').value.trim() : ''
     });
-    if (kind.type === 'coaching') event.coachingNo = parseInt(document.getElementById('eCoachingNo').value, 10) || null;
-    else delete event.coachingNo;
+    if (kind.type === 'coaching') {
+      event.coachingNo = parseInt(document.getElementById('eCoachingNo').value, 10) || null;
+      event.round = parseInt(document.getElementById('eRound').value, 10) || null;
+      delete event.examResult;
+    } else if (kind.type === 'exam') {
+      delete event.coachingNo;
+      event.round = parseInt(document.getElementById('eExamRound').value, 10) || null;
+      event.examResult = document.getElementById('eExamResult').value || '';
+    } else {
+      delete event.coachingNo;
+      delete event.round;
+      delete event.examResult;
+    }
     if (event.zoomUrl && !/^https?:\/\//i.test(event.zoomUrl)) {
       showFormError('eventFormError', '未能儲存：Zoom 連結須以 http:// 或 https:// 開頭。');
       return;
@@ -3757,11 +4160,28 @@ function saveEvent() {
     if (existingIdx >= 0) data.events[existingIdx] = event;
     else data.events.push(event);
     pushHistorySnapshot({ events: previous, students: JSON.parse(JSON.stringify(data.students)) });
+    // 考試結果同步到學生分科成績（以最新一輪考試結果為準），避免兩處不一致。
+    if (kind.type === 'exam' && event.studentId && kind.sub) {
+      const stu = (data.students || []).find(x => String(x.id) === String(event.studentId));
+      if (stu) {
+        const cyc = assignExamCycle(stu.id, kind.sub, null);
+        const exams = cyc.rounds.map(r => r.exam).filter(Boolean);
+        const latest = exams[exams.length - 1];
+        stu.examScores = normalizeExamScores(stu);
+        stu.examScores[kind.sub] = latest ? (latest._result || '') : '';
+        stu.examResult = migrateExamScoresToResult(stu.examScores);
+      }
+    }
     if (save() === false) { data.events = previous; return; }
     closeModal('eventModal');
     renderSchedule();
+    if (typeof renderStudents === 'function') renderStudents();
     if (result.warnings.length) showToast(result.warnings.join('\n'), 7000);
-    else showToast('已儲存「' + event.typeLabel + '」 ' + event.date + ' ' + event.start + '。');
+    else if (kind.type === 'exam' && event.examResult === 'FAIL') {
+      showToast('已儲存第' + event.round + '輪考試結果：不合格。下一輪請重新排 Coaching 1、2 再考試。', 7000);
+    } else if (kind.type === 'exam' && event.examResult === 'PASS') {
+      showToast('已儲存第' + event.round + '輪考試結果：合格，不用再排 Coaching／考試。', 7000);
+    } else showToast('已儲存「' + event.typeLabel + '」 ' + event.date + ' ' + event.start + '。');
   } catch (err) {
     showFormError('eventFormError', '儲存失敗：' + err.message);
   }
@@ -4849,6 +5269,8 @@ function collectStudentSummary(s, eventList) {
     dutyDays,
     examResult: (s.examResult === 'PASS' || s.examResult === 'FAIL') ? s.examResult : '',
     examScores: normalizeExamScores(s),
+    examType: effectiveExamType(s, events),
+    progress: studentProgress(s.id, eventList || getViewedEvents(), s)[0] || null,
     finished: isInternshipFinished(s)
   };
 }
@@ -4968,6 +5390,8 @@ function drawStudentSummaryCanvas(summary) {
   if (s.class) infoRows.push(['班別', s.class]);
   if (s.hospital) infoRows.push(['醫院', hospitalLabel(s.hospital)]);
   if (s.ward) infoRows.push(['病房', s.ward]);
+  if (summary.examType) infoRows.push(['Coaching／考試類型', examTypeLabel(summary.examType)]);
+  if (summary.progress) infoRows.push(['進度', progressLineText(summary.progress)]);
   if (s.startDate) infoRows.push(['實習開始', prettyDate(s.startDate)]);
   if (s.endDate) infoRows.push(['實習結束', prettyDate(s.endDate)]);
   if (summary.first || summary.last) {
@@ -4979,8 +5403,14 @@ function drawStudentSummaryCanvas(summary) {
 
   const examResult = summary.examResult === 'PASS' || summary.examResult === 'FAIL' ? summary.examResult : '';
   const scoreMap = summary.examScores || {};
-  const examRows = LEGACY_EXAM_KEYS.some(k => scoreMap[k])
-    ? LEGACY_EXAM_KEYS.map(k => ({ key: '考試成績 ' + k, score: '', result: examResultLabel(scoreMap[k] || ''), raw: scoreMap[k] || '' }))
+  const examKeys = summary.examType
+    ? [summary.examType]
+    : LEGACY_EXAM_KEYS.filter(k => scoreMap[k]);
+  const latestExamResult = (summary.progress && summary.progress.rounds)
+    ? ((summary.progress.rounds.map(r => r.exam).filter(Boolean).pop() || {})._result || '')
+    : '';
+  const examRows = examKeys.length
+    ? examKeys.map(k => ({ key: '考試成績 ' + k, score: '', result: examResultLabel(latestExamResult || scoreMap[k] || (summary.examType ? examResult : '')), raw: latestExamResult || scoreMap[k] || '' }))
     : [{ key: '考試成績', score: '', result: examResultLabel(examResult), raw: examResult }];
 
   const visitLines = summary.countList.map(c => c.label + '  ×  ' + c.count);
@@ -5549,7 +5979,7 @@ function exportWeekIcs() {
   events.forEach(e => {
     const stu = data.students.find(x => String(x.id) === String(e.studentId));
     const startMin = timeToMinutes(e.start);
-    const title = (e.typeLabel || e.type) + (stu ? ' · ' + stu.name : '') + (e.meetingKind ? '（' + e.meetingKind + '）' : '') + (e.coachingNo ? ' ' + e.coachingNo : '');
+    const title = (e.typeLabel || e.type) + (stu ? ' · ' + stu.name : '') + (e.meetingKind ? '（' + e.meetingKind + '）' : '') + (eventCycleLabel(e) ? '（' + eventCycleLabel(e) + '）' : '');
     lines.push('BEGIN:VEVENT',
       'UID:' + e.id + '@nurse-schedule',
       'DTSTAMP:' + utc(todayStr(), 0),
@@ -5593,6 +6023,7 @@ function copyPrevWeekTimetable() {
     const copy = JSON.parse(JSON.stringify(e));
     copy.id = Date.now().toString() + '_' + i + '_' + Math.random().toString(36).slice(2, 7);
     copy.date = destDates[idx];
+    if (eventKind(copy).type === 'exam') copy.examResult = '';
     data.events.push(copy);
   });
   save();

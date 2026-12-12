@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v34-rules-coaching-csv';
+const CACHE = 'nurse-schedule-v36-exam-rounds';
 const ASSETS = [
   './',
   './index.html',

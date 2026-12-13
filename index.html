@@ -5709,6 +5709,11 @@ function drawStudentSummaryCanvas(summary) {
 
   drawCard('基本資料', (c, at, measureOnly) => {
     let iy = at;
+    // 值欄按最長標籤（如 Coaching／考試類型）推右，避免同標籤重疊
+    mctx.font = labelFont;
+    const maxLabelW = infoRows.reduce((m, row) => Math.max(m, mctx.measureText(row[0]).width), 0);
+    const valueX = Math.max(pad + 190, pad + 32 + maxLabelW + 28);
+    const valueW = Math.max(120, pad + inner - 32 - valueX);
     infoRows.forEach(row => {
       if (!measureOnly) {
         c.fillStyle = colors.muted;
@@ -5716,12 +5721,12 @@ function drawStudentSummaryCanvas(summary) {
         c.fillText(row[0], pad + 32, iy);
         c.fillStyle = colors.text;
         c.font = bodyFont;
-        const lines = wrapCanvasText(c, row[1], inner - 64 - 160);
-        lines.forEach((line, i) => c.fillText(line, pad + 190, iy + i * 38));
+        const lines = wrapCanvasText(c, row[1], valueW);
+        lines.forEach((line, i) => c.fillText(line, valueX, iy + i * 38));
         iy += Math.max(40, lines.length * 38);
       } else {
         mctx.font = bodyFont;
-        const lines = wrapCanvasText(mctx, row[1], inner - 64 - 160);
+        const lines = wrapCanvasText(mctx, row[1], valueW);
         iy += Math.max(40, lines.length * 38);
       }
     });

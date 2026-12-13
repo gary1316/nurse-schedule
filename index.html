@@ -5659,10 +5659,6 @@ function drawStudentSummaryCanvas(summary) {
   let cy = 86;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = colors.muted;
-  ctx.font = canvasFont('600', 22);
-  ctx.fillText('護士老師排程工具', pad, cy);
-  cy += 50;
 
   ctx.fillStyle = colors.primaryDark;
   ctx.font = canvasFont('700', 52);
@@ -5818,12 +5814,6 @@ function drawStudentSummaryCanvas(summary) {
     return iy;
   });
 
-  ctx.fillStyle = colors.muted;
-  ctx.font = canvasFont('500', 20);
-  ctx.textAlign = 'center';
-  const footer = '由護士老師排程工具匯出  ·  ' + prettyDate(todayStr());
-  ctx.fillText(footer, W / 2, H - 58);
-  drawMedicalCross(ctx, W / 2 - ctx.measureText(footer).width / 2 - 20, H - 50, 7, rgba(colors.primary, 0.55));
   return canvas;
 }
 
@@ -6774,6 +6764,11 @@ if ('serviceWorker' in navigator) {
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') checkForUpdate();
         });
+        // App 一直開住時每 5 分鐘自動 check 一次，
+        // 有新版只顯示提示，不會自動刷新打斷填表。
+        setInterval(() => {
+          if (document.visibilityState === 'visible') checkForUpdate();
+        }, 5 * 60 * 1000);
       })
       .catch(() => {});
   });

@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v45-summary-label-overlap';
+const CACHE = 'nurse-schedule-v46-summary-no-branding-auto-update-check';
 const ASSETS = [
   './',
   './index.html',

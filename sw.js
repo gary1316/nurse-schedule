@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v43-event-location-badge';
+const CACHE = 'nurse-schedule-v44-update-prompt';
 const ASSETS = [
   './',
   './index.html',

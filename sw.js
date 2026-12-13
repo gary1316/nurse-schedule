@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v46-summary-no-branding-auto-update-check';
+const CACHE = 'nurse-schedule-v47-restore-semester';
 const ASSETS = [
   './',
   './index.html',

@@ -1292,7 +1292,8 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <div id="archive-view-banner" class="archive-view-banner" hidden>
       <h4 id="archive-view-title">已封存學期</h4>
       <p class="hint" id="archive-view-text">這是已封存的學生名單，只供查閱，不會改動本學期資料。</p>
-      <button type="button" class="btn" onclick="goToCurrentSemester()">返回本學期</button>
+      <button type="button" class="btn" onclick="restoreViewedArchive()">還原為本學期</button>
+      <button type="button" class="btn secondary" onclick="goToCurrentSemester()">返回本學期</button>
     </div>
     <div id="backup-reminder" class="rule-panel warn reminder-banner" hidden>
       <p class="hint" id="backup-reminder-text" style="margin-top:0;"></p>
@@ -2946,6 +2947,52 @@ function goToCurrentSemester() {
   renderStudents();
 }
 
+function restoreViewedArchive() {
+  if (viewingArchiveId) restoreArchiveAsCurrent(viewingArchiveId);
+}
+
+async function restoreArchiveAsCurrent(id) {
+  const arch = (data.archives || []).find(a => String(a.id) === String(id));
+  if (!arch) return showAppAlert('找不到這個已封存學期。');
+  const currentName = String(data.semesterLabel || '').trim() || '未命名學期';
+  const nCurrent = (data.students || []).length;
+  const archName = archiveDisplayLabel(arch);
+  const msg = '將「' + archName + '」（' + (arch.students || []).length + ' 位學生）還原為本學期，學生、更表與相關時間表會一併回來，可以繼續編輯。\n\n' +
+    (nCurrent
+      ? '目前學期「' + currentName + '」（' + nCurrent + ' 位學生）會先封存，之後仍可還原，不會遺失。'
+      : '目前學期「' + currentName + '」沒有學生，還原後會直接取代。') +
+    '\n\n確定還原？';
+  if (!(await showAppConfirm(msg, { title: '還原為本學期？', confirmText: '還原' }))) return;
+  if (!Array.isArray(data.archives)) data.archives = [];
+  // 先封存目前學期（有學生先封存），再還原目標學期，兩邊資料都唔會遺失
+  if (nCurrent) {
+    data.archives.push({
+      id: Date.now().toString(),
+      label: currentName,
+      archivedAt: new Date().toISOString(),
+      students: JSON.parse(JSON.stringify(data.students)),
+      events: JSON.parse(JSON.stringify((data.events || []).filter(isStudentLinkedEvent)))
+    });
+  }
+  const keepEvents = (data.events || []).filter(e => !isStudentLinkedEvent(e));
+  data.students = JSON.parse(JSON.stringify(arch.students || []));
+  data.events = keepEvents.concat(JSON.parse(JSON.stringify(arch.events || [])));
+  data.semesterLabel = String(arch.label || '').trim() || archName;
+  data.archives = data.archives.filter(a => String(a.id) !== String(arch.id));
+  viewingArchiveId = '';
+  reviewingArchiveId = '';
+  studentFilter = 'all';
+  studentSearchQuery = '';
+  save();
+  renderStudents();
+  if (typeof renderSchedule === 'function') renderSchedule();
+  if (typeof renderRoster === 'function') renderRoster();
+  renderArchivesList();
+  updateStorageStatus();
+  switchTab('students');
+  showToast('已還原「' + archName + '」為本學期，可以繼續編輯。', 7000);
+}
+
 function viewArchiveOnStudentPage(id) {
   const arch = (data.archives || []).find(a => String(a.id) === String(id));
   if (!arch) return showAppAlert('找不到這個已封存學期。');
@@ -2998,7 +3045,7 @@ function renderSemesterSwitcher() {
       const title = document.getElementById('archive-view-title');
       const textEl = document.getElementById('archive-view-text');
       if (title) title.textContent = '已封存學期 · ' + archiveDisplayLabel(arch);
-      if (textEl) textEl.textContent = '正在查看「' + archiveDisplayLabel(arch) + '」的學生名單，只供查閱，不會改動本學期資料。可匯出此學期或實習總結。';
+      if (textEl) textEl.textContent = '正在查看「' + archiveDisplayLabel(arch) + '」的學生名單，只供查閱。可匯出此學期或實習總結；如唔小心開咗新學期，按「還原為本學期」就可返回呢個學期繼續編輯。';
     }
   }
   const view = document.getElementById('view-students');
@@ -6495,6 +6542,7 @@ function renderArchivesList() {
       <p class="hint" style="margin-top:0;">${when ? '封存於 ' + esc(when) + '（香港時間） · ' : ''}${a.students.length} 位學生、${(a.events || []).length} 項時間表</p>
       <div class="archive-actions">
         <button type="button" class="btn secondary" onclick="viewArchiveOnStudentPage('${esc(a.id)}')">在學生頁查看</button>
+        <button type="button" class="btn" onclick="restoreArchiveAsCurrent('${esc(a.id)}')">還原為本學期</button>
         <button type="button" class="btn secondary" onclick="exportArchive('${esc(a.id)}')">匯出此學期</button>
       </div>
     </div>`;

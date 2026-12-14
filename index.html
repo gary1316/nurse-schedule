@@ -3528,12 +3528,18 @@ function syncHospitalOptions() {
   });
   const locSel = document.getElementById('eLocation');
   if (locSel) {
-    Array.from(locSel.options).forEach(opt => {
-      if (!HOSPITAL_CODES.includes(opt.value)) return;
-      const show = isHospitalEnabled(opt.value) || opt.value === locSel.value;
-      opt.hidden = !show;
-      opt.disabled = !show;
+    // iOS 下拉選單唔會隱藏 hidden option，要直接重建選項先真係唔見
+    const cur = locSel.value || '';
+    const labels = (typeof HOSPITAL_LABELS !== 'undefined') ? HOSPITAL_LABELS : {};
+    let html = '<option value="">自動（跟學生醫院／預設）</option>';
+    HOSPITAL_CODES.forEach(code => {
+      if (isHospitalEnabled(code) || code === cur) {
+        html += '<option value="' + code + '">' + esc(labels[code] || code) + '</option>';
+      }
     });
+    html += '<option value="NONE">無地點／網上</option>';
+    locSel.innerHTML = html;
+    locSel.value = cur;
   }
 }
 

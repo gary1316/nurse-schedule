@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v48-at-hospitals-toggle';
+const CACHE = 'nurse-schedule-v49-location-hide-disabled';
 const ASSETS = [
   './',
   './index.html',

@@ -1478,6 +1478,16 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <button class="btn secondary" onclick="restoreActivityTypes()">恢復預設</button>
     </div>
   </div>
+  <div class="card settings-card" data-settings-id="hospitals">
+    <button type="button" class="settings-toggle" onclick="toggleSettingsSection('hospitals')" aria-expanded="true" aria-controls="settings-body-hospitals">
+      <h3>醫院選項</h3>
+      <span class="settings-chevron" aria-hidden="true"></span>
+    </button>
+    <div class="settings-body" id="settings-body-hospitals">
+    <p class="hint">每個學期需要邊啲醫院就開邊啲，預設全部開啟。關閉嘅醫院唔會喺新增學生同排程地點出現；已入咗嗰間醫院嘅學生同排程唔受影響。</p>
+    <div id="hospital-toggles"></div>
+    </div>
+  </div>
   <div class="card settings-card" data-settings-id="workHours">
     <button type="button" class="settings-toggle" onclick="toggleSettingsSection('workHours')" aria-expanded="true" aria-controls="settings-body-workHours">
       <h3>工作時間</h3>
@@ -1516,6 +1526,8 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
       <button type="button" class="choice-btn" data-value="QMH" onclick="setStudentHospital('QMH')" aria-pressed="false">瑪麗醫院 QMH</button>
       <button type="button" class="choice-btn" data-value="TWH" onclick="setStudentHospital('TWH')" aria-pressed="false">東華醫院 TWH</button>
       <button type="button" class="choice-btn" data-value="GH" onclick="setStudentHospital('GH')" aria-pressed="false">葛量洪醫院 GH</button>
+      <button type="button" class="choice-btn" data-value="MMRC" onclick="setStudentHospital('MMRC')" aria-pressed="false">麥理浩療養院 MMRC</button>
+      <button type="button" class="choice-btn" data-value="DK" onclick="setStudentHospital('DK')" aria-pressed="false">根德夫人兒童醫院 DK</button>
     </div>
     <label for="sWard">病房</label>
     <input type="text" id="sWard" placeholder="例如：A8、ICU、8A">
@@ -1628,6 +1640,8 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
       <option value="QMH">瑪麗醫院 QMH</option>
       <option value="TWH">東華醫院 TWH</option>
       <option value="GH">葛量洪醫院 GH</option>
+      <option value="MMRC">麥理浩療養院 MMRC</option>
+      <option value="DK">根德夫人兒童醫院 DK</option>
       <option value="NONE">無地點／網上</option>
     </select>
     <div id="meetingKindWrap" hidden>
@@ -2204,7 +2218,7 @@ const DEFAULT_ACTIVITY_TYPES = [
   { id: 'office', label: 'Office 入 Data', type: 'office', sub: '', duration: 45, priority: 4, color: '#6d4c41' }
 ];
 
-const HOSPITAL_CODES = ['QMH', 'TWH', 'GH'];
+const HOSPITAL_CODES = ['QMH', 'TWH', 'GH', 'MMRC', 'DK'];
 const EXAM_SUBS = ['AOM', 'AT', 'HFPE'];
 
 let toastTimer = null;
@@ -2545,8 +2559,9 @@ function validateEventRules(event, excludeId) {
     }
   }
   if ((kind.type === 'exam' || kind.type === 'coaching') && kind.sub === 'AT') {
-    if (start < 8 * 60 + 30 || end > 10 * 60 + 30) {
-      errors.push(kindLabel(kind) + ' 須在 08:30–10:30 內完成（現時 ' + event.start + '–' + endLabel + '）。');
+    // AT 只需 10:30 前開始，唔使 10:30 前完成
+    if (start < 8 * 60 + 30 || start > 10 * 60 + 30) {
+      errors.push(kindLabel(kind) + ' 須在 08:30–10:30 開始（現時 ' + event.start + ' 開始）。');
     }
   }
   if (kind.type === 'exam' && kind.sub === 'HFPE') {
@@ -2698,8 +2713,7 @@ function compliantStart(kind, currentStart, duration) {
     return cur <= 600 ? '10:00' : '16:00';
   }
   if ((kind.type === 'exam' || kind.type === 'coaching') && kind.sub === 'AT') {
-    const latest = 630 - (duration || 45);
-    return minutesToTime(Math.min(Math.max(cur, 510), Math.max(510, latest)));
+    return minutesToTime(Math.min(Math.max(cur, 510), 630));
   }
   if (kind.type === 'exam' && kind.sub === 'HFPE') {
     const slots = [510, 570, 630];
@@ -3193,6 +3207,7 @@ function migrateLoadedData() {
     if (typeof data.weeklyRuleMinTwice !== 'boolean') data.weeklyRuleMinTwice = legacyOn;
     if (typeof data.weeklyRuleOncePerDay !== 'boolean') data.weeklyRuleOncePerDay = legacyOn;
   }
+  data.hospitalEnabled = normalizeHospitalEnabled(data.hospitalEnabled);
   data.shiftDefaults = normalizeShiftDefaults(data.shiftDefaults);
   data.settingsOpen = normalizeSettingsOpen(data.settingsOpen);
   data.workHours = normalizeWorkHours(data.workHours);
@@ -3427,7 +3442,7 @@ function openStudentModal(id) {
     document.getElementById('sName').value = '';
     document.getElementById('sStudentNo').value = '';
     document.getElementById('sClass').value = '';
-    setStudentHospital('QMH');
+    setStudentHospital(firstEnabledHospital());
     setStudentExamType('');
     document.getElementById('sWard').value = '';
     document.getElementById('sStartDate').value = '';
@@ -3441,6 +3456,7 @@ function openStudentModal(id) {
   showFormError('studentFormError', '');
   const delWrap = document.getElementById('deleteStudentWrap');
   if (delWrap) delWrap.hidden = !(id && data.students.some(x => String(x.id) === String(id)));
+  syncHospitalOptions();
   document.getElementById('studentModal').classList.add('show');
 }
 function editStudent(id) { openStudentModal(id); }
@@ -3460,6 +3476,65 @@ function setStudentHospital(code) {
   const el = document.getElementById('sHospital');
   if (el) el.value = code || '';
   updateChoiceGroup('sHospitalChoices', code || '');
+}
+
+function normalizeHospitalEnabled(v) {
+  const out = {};
+  HOSPITAL_CODES.forEach(code => { out[code] = !v || v[code] !== false; });
+  if (!HOSPITAL_CODES.some(code => out[code])) out[HOSPITAL_CODES[0]] = true;
+  return out;
+}
+function isHospitalEnabled(code) {
+  return !data.hospitalEnabled || data.hospitalEnabled[code] !== false;
+}
+function firstEnabledHospital() {
+  return HOSPITAL_CODES.find(code => isHospitalEnabled(code)) || HOSPITAL_CODES[0];
+}
+function setHospitalEnabled(code, on) {
+  data.hospitalEnabled = normalizeHospitalEnabled(data.hospitalEnabled);
+  if (!on && HOSPITAL_CODES.filter(c => data.hospitalEnabled[c]).length <= 1) {
+    showAppAlert('至少要保留一間醫院開啟。');
+    renderHospitalToggles();
+    return;
+  }
+  data.hospitalEnabled[code] = !!on;
+  save();
+  renderHospitalToggles();
+  syncHospitalOptions();
+}
+function renderHospitalToggles() {
+  const box = document.getElementById('hospital-toggles');
+  if (!box) return;
+  box.innerHTML = HOSPITAL_CODES.map(code => {
+    const on = isHospitalEnabled(code);
+    const label = (typeof HOSPITAL_LABELS !== 'undefined' && HOSPITAL_LABELS[code]) || code;
+    return `<div class="toggle-row">
+      <div class="toggle-text">
+        <span class="toggle-name" id="hospitalToggleLabel-${code}">${esc(label)}</span>
+        <span class="toggle-state" id="hospitalToggleState-${code}">${on ? '已開啟' : '已關閉'}</span>
+      </div>
+      <div class="toggle-switch">
+        <input type="checkbox" ${on ? 'checked' : ''} aria-labelledby="hospitalToggleLabel-${code} hospitalToggleState-${code}" onchange="setHospitalEnabled('${code}', this.checked)">
+        <span class="toggle-track"></span>
+      </div>
+    </div>`;
+  }).join('');
+}
+function syncHospitalOptions() {
+  const curStudent = (document.getElementById('sHospital') || {}).value || '';
+  document.querySelectorAll('#sHospitalChoices .choice-btn').forEach(btn => {
+    const code = btn.getAttribute('data-value') || '';
+    btn.style.display = (isHospitalEnabled(code) || code === curStudent) ? '' : 'none';
+  });
+  const locSel = document.getElementById('eLocation');
+  if (locSel) {
+    Array.from(locSel.options).forEach(opt => {
+      if (!HOSPITAL_CODES.includes(opt.value)) return;
+      const show = isHospitalEnabled(opt.value) || opt.value === locSel.value;
+      opt.hidden = !show;
+      opt.disabled = !show;
+    });
+  }
 }
 
 function setStudentExamType(sub) {
@@ -3855,8 +3930,9 @@ function getSuggestions(startTime, availableMinutes, studentId) {
     const sc = exact(t, 30);
     if (sc != null && allowKind('coaching', 'AOM')) suggestions.push(Object.assign({ type: 'coaching', sub: 'AOM', label: cyclePrefix('coaching') + 'Coaching · 派藥 AOM ' + minutesToTime(sc) + '（30分鐘）', duration: 30, priority: 2, start: minutesToTime(sc) }, cycleFields('coaching')));
   });
-  // AT 須在 08:30–10:30 內完成
-  const atStart = windowStart(510, 630, 45);
+  // AT 須在 08:30–10:30 開始（10:30 開始、11:15 完成都可以）
+  const atCandidate = Math.max(freeStart, 510);
+  const atStart = (atCandidate <= 630 && atCandidate + 45 <= freeEnd) ? atCandidate : null;
   if (allowSub('AT') && atStart != null) {
     if (allowKind('exam', 'AT')) suggestions.push(Object.assign({ type: 'exam', sub: 'AT', label: cyclePrefix('exam') + '考試 · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 1, start: minutesToTime(atStart) }, cycleFields('exam')));
     if (allowKind('coaching', 'AT')) suggestions.push(Object.assign({ type: 'coaching', sub: 'AT', label: cyclePrefix('coaching') + 'Coaching · 洗傷口 AT ' + minutesToTime(atStart) + '（45分鐘）', duration: 45, priority: 2, start: minutesToTime(atStart) }, cycleFields('coaching')));
@@ -4294,6 +4370,7 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
   renderEventTypePicker();
   refreshEventTypeFields(false);
   updateDutyHint();
+  syncHospitalOptions();
   document.getElementById('eventModal').classList.add('show');
 }
 
@@ -5433,7 +5510,9 @@ function openStudentRoster(id) {
 const HOSPITAL_LABELS = {
   QMH: '瑪麗醫院 QMH',
   TWH: '東華醫院 TWH',
-  GH: '葛量洪醫院 GH'
+  GH: '葛量洪醫院 GH',
+  MMRC: '麥理浩療養院 MMRC',
+  DK: '根德夫人兒童醫院 DK'
 };
 
 let lastSummaryCanvas = null;
@@ -6753,6 +6832,8 @@ try {
   renderActivityTypes();
   renderThemePicker();
   renderWeeklyRuleCheckToggle();
+  renderHospitalToggles();
+  syncHospitalOptions();
   renderShiftDefaultsEditor();
   renderWorkHoursEditor();
   renderArchivesList();

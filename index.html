@@ -5819,7 +5819,11 @@ function drawStudentSummaryCanvas(summary) {
   if (summary.shiftDays) y += 40;
   y += visitLines.length * 38;
   if (visitLines.length) y += 20;
-  y += eventLines.length * 36;
+  // 訪視行連觀察記錄可能好長，要按實際換行數預留高度，唔好截斷
+  mctx.font = canvasFont('500', 23);
+  eventLines.forEach(line => {
+    y += Math.max(1, wrapCanvasText(mctx, line, inner - 64).length) * 34 + 8;
+  });
   if (extraEvents) y += 36;
   if (!summary.events.length) y += 40;
   y += 90;
@@ -5987,13 +5991,16 @@ function drawStudentSummaryCanvas(summary) {
     });
     if (visitLines.length) iy += 16;
     eventLines.forEach(line => {
+      // 完整畫出換行後每一行，觀察重點／跟進事項唔會俾第一行截斷
+      const measureCtx = measureOnly ? mctx : c;
+      measureCtx.font = canvasFont('500', 23);
+      const wrapped = wrapCanvasText(measureCtx, line, inner - 64);
       if (!measureOnly) {
         c.fillStyle = colors.muted;
         c.font = canvasFont('500', 23);
-        const clipped = wrapCanvasText(c, line, inner - 64);
-        c.fillText(clipped[0] || line, pad + 32, iy);
+        wrapped.forEach((part, i) => c.fillText(part, pad + 32, iy + i * 34));
       }
-      iy += 36;
+      iy += Math.max(1, wrapped.length) * 34 + 8;
     });
     if (extraEvents) {
       if (!measureOnly) {

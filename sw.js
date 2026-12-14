@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v50-weekly-visit-observation';
+const CACHE = 'nurse-schedule-v51-summary-observation-wrap';
 const ASSETS = [
   './',
   './index.html',

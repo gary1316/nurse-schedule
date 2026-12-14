@@ -1669,6 +1669,15 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <label for="eDuration">時長（分鐘）</label>
     <input type="number" id="eDuration" value="60" min="15" step="15" onchange="onEventTimeFieldChange('duration')" oninput="onEventTimeFieldChange('duration')">
     <p class="hint end-time-hint" id="eEndHint">結束時間會隨開始與時長更新，亦可直接改結束時間。</p>
+    <div id="visitObserveWrap" hidden>
+      <label>今次睇咗啲乜（可多選）</label>
+      <div class="choice-grid" id="visitObservedChoices"></div>
+      <label for="eVisitFocus">觀察重點</label>
+      <textarea id="eVisitFocus" rows="2" placeholder="一句講重點，例如：無菌步驟正確，但文件記錄漏咗時間"></textarea>
+      <label for="eVisitFollowUp">跟進事項</label>
+      <input type="text" id="eVisitFollowUp" placeholder="例如：下次再睇派藥">
+      <p class="hint">排程時可先留空，做完 Weekly Visit 後㩒返呢項補填。</p>
+    </div>
     <label id="eNoteLabel">備註</label>
     <textarea id="eNote" rows="2"></textarea>
     <div id="eventFormError" class="form-error" role="alert"></div>
@@ -3869,7 +3878,10 @@ function renderSchedule() {
           if (stu && stu.ward) subParts.push('病房 ' + stu.ward);
           if (e.meetingKind) subParts.push(e.meetingKind);
           if (eventCycleLabel(e)) subParts.push(eventCycleLabel(e));
-          if (e.note) subParts.push((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note);
+          if (eventKind(e).type === 'visit') {
+            const obs = visitObservationText(e);
+            subParts.push(obs || '未填觀察');
+          } else if (e.note) subParts.push((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note);
           html += `<div class="swipe-container" data-event-id="${e.id}" title="向左滑可刪除">
             <div class="timeline-item event-item${conflictClass}" style="border-left: 4px solid ${color};" onclick="openEventModal(null, null, null, '${e.id}')">
               <div class="info">
@@ -4246,6 +4258,11 @@ function refreshEventTypeFields(snapTime) {
   if (zoomWrap) zoomWrap.hidden = kind.type !== 'zoom';
   const noteLabel = document.getElementById('eNoteLabel');
   if (noteLabel) noteLabel.textContent = kind.type === 'coaching' ? 'Coaching Record（備註）' : '備註';
+  const visitWrap = document.getElementById('visitObserveWrap');
+  if (visitWrap) visitWrap.hidden = kind.type !== 'visit';
+  const noteEl = document.getElementById('eNote');
+  if (noteLabel) noteLabel.style.display = kind.type === 'visit' ? 'none' : '';
+  if (noteEl) noteEl.style.display = kind.type === 'visit' ? 'none' : '';
   const loc = document.getElementById('eLocation');
   if (loc && snapTime) {
     if (kind.type === 'office') loc.value = 'GH';
@@ -4271,6 +4288,31 @@ function onActivityTypeChange(keepDuration) {
   }
   refreshEventTypeFields(true);
   onEventTimeFieldChange('duration');
+}
+
+const VISIT_OBSERVED_OPTIONS = ['派藥', '洗傷口', '護理程序', '溝通', '文件記錄', '安全意識', '其他'];
+let visitObservedSelected = [];
+function renderVisitObservedChoices() {
+  const box = document.getElementById('visitObservedChoices');
+  if (!box) return;
+  box.innerHTML = VISIT_OBSERVED_OPTIONS.map(opt => {
+    const on = visitObservedSelected.includes(opt);
+    return `<button type="button" class="choice-btn${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="toggleVisitObserved('${opt}')">${opt}</button>`;
+  }).join('');
+}
+function toggleVisitObserved(opt) {
+  visitObservedSelected = visitObservedSelected.includes(opt)
+    ? visitObservedSelected.filter(x => x !== opt)
+    : visitObservedSelected.concat(opt);
+  renderVisitObservedChoices();
+}
+function visitObservationText(e) {
+  const parts = [];
+  if (Array.isArray(e.visitObserved) && e.visitObserved.length) parts.push('睇咗：' + e.visitObserved.join('、'));
+  if (e.visitFocus) parts.push(e.visitFocus);
+  else if (e.note) parts.push(e.note);
+  if (e.visitFollowUp) parts.push('跟進：' + e.visitFollowUp);
+  return parts.join(' · ');
 }
 
 function openEventModal(preDate, preStart, maxDuration, editId) {
@@ -4302,6 +4344,9 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
       document.getElementById('eStart').value = ev.start || '';
       document.getElementById('eDuration').value = ev.duration || 60;
       document.getElementById('eNote').value = ev.note || '';
+      visitObservedSelected = Array.isArray(ev.visitObserved) ? ev.visitObserved.slice() : [];
+      document.getElementById('eVisitFocus').value = ev.visitFocus || (eventKind(ev).type === 'visit' ? (ev.note || '') : '');
+      document.getElementById('eVisitFollowUp').value = ev.visitFollowUp || '';
       document.getElementById('eLocation').value = ev.location || '';
       document.getElementById('eMeetingKind').value = ev.meetingKind || '';
       document.getElementById('eZoomUrl').value = ev.zoomUrl || '';
@@ -4335,6 +4380,9 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
     document.getElementById('eStart').value = preStart || workStart();
     document.getElementById('eDuration').value = 60;
     document.getElementById('eNote').value = '';
+    visitObservedSelected = [];
+    document.getElementById('eVisitFocus').value = '';
+    document.getElementById('eVisitFollowUp').value = '';
     document.getElementById('eLocation').value = '';
     document.getElementById('eMeetingKind').value = '';
     document.getElementById('eZoomUrl').value = '';
@@ -4374,6 +4422,7 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
     typeHint.textContent = hintSub ? (hintStu.name + '：' + examTypeLabel(hintSub) + ' 類型，Coaching／考試只可排 ' + hintSub + '。') : '';
   }
   renderEventTypePicker();
+  renderVisitObservedChoices();
   refreshEventTypeFields(false);
   updateDutyHint();
   syncHospitalOptions();
@@ -4431,6 +4480,16 @@ function saveEvent() {
       delete event.coachingNo;
       delete event.round;
       delete event.examResult;
+    }
+    if (kind.type === 'visit') {
+      event.visitObserved = visitObservedSelected.slice();
+      event.visitFocus = document.getElementById('eVisitFocus').value.trim();
+      event.visitFollowUp = document.getElementById('eVisitFollowUp').value.trim();
+      event.note = '';
+    } else {
+      delete event.visitObserved;
+      delete event.visitFocus;
+      delete event.visitFollowUp;
     }
     if (event.zoomUrl && !/^https?:\/\//i.test(event.zoomUrl)) {
       showFormError('eventFormError', '未能儲存：Zoom 連結須以 http:// 或 https:// 開頭。');
@@ -5727,7 +5786,8 @@ function drawStudentSummaryCanvas(summary) {
   const eventLines = summary.events.slice(0, maxVisitList).map(e => {
     const end = e.start ? minutesToTime(timeToMinutes(e.start) + (e.duration || 60)) : '';
     const time = e.start ? (e.start + (end ? '–' + end : '')) : '';
-    return prettyDate(e.date) + '  ' + time + '  ' + (e.typeLabel || e.type || '');
+    const obs = (typeof visitObservationText === 'function') ? visitObservationText(e) : '';
+    return prettyDate(e.date) + '  ' + time + '  ' + (e.typeLabel || e.type || '') + (obs ? ' · ' + obs : '');
   });
   const extraEvents = Math.max(0, summary.events.length - maxVisitList);
 

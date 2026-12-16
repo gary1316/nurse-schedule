@@ -1596,7 +1596,7 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <div id="editSummary" class="edit-summary"></div>
     <input type="hidden" id="eventId">
     <label>日期</label>
-    <input type="date" id="eDate" onchange="updateDutyHint(); renderSuggestions();">
+    <input type="date" id="eDate" onchange="updateDutyHint(); renderSuggestions(); refreshEventTypeFields(false);">
     <label>學生（考試／Coaching／Weekly Visit 必選）</label>
     <input type="hidden" id="eStudent" value="">
     <div id="eStudentPicker" class="choice-grid picker-grid" role="listbox" aria-label="選擇學生"></div>
@@ -1670,6 +1670,7 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <input type="number" id="eDuration" value="60" min="15" step="15" onchange="onEventTimeFieldChange('duration')" oninput="onEventTimeFieldChange('duration')">
     <p class="hint end-time-hint" id="eEndHint">結束時間會隨開始與時長更新，亦可直接改結束時間。</p>
     <div id="visitObserveWrap" hidden>
+      <p class="hint" id="visitPrevFollowUp" hidden></p>
       <label>今次睇咗啲乜（可多選）</label>
       <div class="choice-grid" id="visitObservedChoices"></div>
       <label for="eVisitFocus">觀察重點</label>
@@ -3881,6 +3882,8 @@ function renderSchedule() {
           if (eventKind(e).type === 'visit') {
             const obs = visitObservationText(e);
             subParts.push(obs || '未填觀察');
+            const prevVisit = previousVisitFollowUp(e.studentId, e.date, e.start, e.id);
+            if (prevVisit) subParts.push('上次跟進：' + prevVisit.visitFollowUp);
           } else if (e.note) subParts.push((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note);
           html += `<div class="swipe-container" data-event-id="${e.id}" title="向左滑可刪除">
             <div class="timeline-item event-item${conflictClass}" style="border-left: 4px solid ${color};" onclick="openEventModal(null, null, null, '${e.id}')">
@@ -4260,6 +4263,14 @@ function refreshEventTypeFields(snapTime) {
   if (noteLabel) noteLabel.textContent = kind.type === 'coaching' ? 'Coaching Record（備註）' : '備註';
   const visitWrap = document.getElementById('visitObserveWrap');
   if (visitWrap) visitWrap.hidden = kind.type !== 'visit';
+  const prevEl = document.getElementById('visitPrevFollowUp');
+  if (prevEl) {
+    const prev = kind.type === 'visit'
+      ? previousVisitFollowUp((document.getElementById('eStudent') || {}).value, (document.getElementById('eDate') || {}).value, (document.getElementById('eStart') || {}).value, (document.getElementById('eventId') || {}).value)
+      : null;
+    prevEl.hidden = !prev;
+    prevEl.textContent = prev ? ('上次跟進（' + prev.date + '）：' + prev.visitFollowUp) : '';
+  }
   const noteEl = document.getElementById('eNote');
   if (noteLabel) noteLabel.style.display = kind.type === 'visit' ? 'none' : '';
   if (noteEl) noteEl.style.display = kind.type === 'visit' ? 'none' : '';
@@ -4313,6 +4324,19 @@ function visitObservationText(e) {
   else if (e.note) parts.push(e.note);
   if (e.visitFollowUp) parts.push('跟進：' + e.visitFollowUp);
   return parts.join(' · ');
+}
+
+function previousVisitFollowUp(studentId, beforeDate, beforeStart, excludeId) {
+  if (!studentId) return null;
+  const beforeKey = (beforeDate || '9999-12-31') + ' ' + (beforeStart || '23:59');
+  const prev = (data.events || [])
+    .filter(e => String(e.studentId) === String(studentId)
+      && eventKind(e).type === 'visit'
+      && String(e.id) !== String(excludeId || '')
+      && String(e.visitFollowUp || '').trim()
+      && ((e.date || '') + ' ' + (e.start || '')) < beforeKey)
+    .sort((a, b) => ((a.date || '') + (a.start || '')).localeCompare((b.date || '') + (b.start || '')));
+  return prev.length ? prev[prev.length - 1] : null;
 }
 
 function openEventModal(preDate, preStart, maxDuration, editId) {

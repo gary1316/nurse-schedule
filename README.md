@@ -27,3 +27,4 @@ For nursing teachers scheduling their timetables
 - 修正關閉醫院後排程地點下拉選單仍見停用選項（iOS 唔隱藏 hidden option，改為重建選項）。
 - Weekly Visit 新增觀察記錄：勾選今次睇咗啲乜（派藥/洗傷口/護理程序/溝通/文件記錄/安全意識/其他）＋觀察重點＋跟進事項，時間表顯示，未填會提示，實習總結列出。
 - 修正實習總結訪視行只顯示第一行嘅問題：Weekly Visit 觀察記錄較長時會完整換行顯示，唔再截斷觀察重點／跟進事項。
+- Weekly Visit 顯示上次跟進事項：時間表同新增/編輯表單都會顯示該學生上一次 Weekly Visit 嘅跟進事項。

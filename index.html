@@ -752,6 +752,21 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   z-index: 200;
 }
 .fab:active { transform: scale(0.96); }
+.now-btn {
+  position: fixed;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  right: 20px;
+  padding: 10px 16px;
+  background: var(--card-bg, #fff);
+  color: var(--primary);
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  z-index: 250;
+  cursor: pointer;
+}
+.now-btn:active { transform: scale(0.96); }
 .modal {
   display: none;
   position: fixed;
@@ -1356,6 +1371,7 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     </div>
     <div id="schedule-list"></div>
   </div>
+  <button type="button" class="now-btn" onclick="goToNow()">現在</button>
   <button class="fab" onclick="openEventModal()">+</button>
 </div>
 
@@ -3735,6 +3751,33 @@ function goToThisWeek() {
   data.timetableWeekOffset = 0;
   save();
   renderSchedule();
+}
+
+function goToNow() {
+  data.timetableWeekOffset = 0;
+  if (data.hideWeekends) {
+    const dow = new Date().getDay();
+    if (dow === 0 || dow === 6) data.hideWeekends = false;
+  }
+  save();
+  renderSchedule();
+  const today = todayStr();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const todays = (data.events || [])
+    .filter(e => e.date === today && e.start)
+    .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+  const target = todays.find(e => timeToMinutes(e.start) + (e.duration || 60) > nowMin)
+    || todays[todays.length - 1];
+  setTimeout(() => {
+    const el = (target && document.querySelector(`[data-event-id="${target.id}"]`))
+      || document.querySelector(`.day-header[data-date="${today}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('flash-highlight');
+      setTimeout(() => el.classList.remove('flash-highlight'), 1200);
+    }
+  }, 50);
 }
 
 function timeToMinutes(t) {

@@ -3487,8 +3487,7 @@ function openStudentModal(id) {
   if (delWrap) delWrap.hidden = !(id && data.students.some(x => String(x.id) === String(id)));
   syncHospitalOptions();
   document.getElementById('studentModal').classList.add('show');
-  const studentContent = document.querySelector('#studentModal .modal-content');
-  if (studentContent) studentContent.scrollTop = 0;
+  document.querySelectorAll('#studentModal .modal-content, #studentModal .modal-scroll').forEach(el => { el.scrollTop = 0; });
 }
 function editStudent(id) { openStudentModal(id); }
 
@@ -4498,8 +4497,7 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
   updateDutyHint();
   syncHospitalOptions();
   document.getElementById('eventModal').classList.add('show');
-  const eventContent = document.querySelector('#eventModal .modal-content');
-  if (eventContent) eventContent.scrollTop = 0;
+  document.querySelectorAll('#eventModal .modal-content, #eventModal .modal-scroll').forEach(el => { el.scrollTop = 0; });
 }
 
 function detectConflicts(event, excludeId = null) {

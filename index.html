@@ -311,7 +311,8 @@ header h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: 0.02em; }
   opacity: 0.45;
   pointer-events: none;
 }
-.week-extra { margin: 8px 0 4px; }
+.week-actions { display: flex; gap: 8px; margin: 8px 0 2px; }
+.week-extra { flex: 1; margin: 0; padding: 9px 6px; font-size: 0.9rem; }
 .day-header.today {
   background: var(--primary-soft);
   color: var(--primary-dark);
@@ -1363,8 +1364,10 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
         <button type="button" class="icon-btn" onclick="changeWeek(1)" aria-label="下一週">›</button>
       </div>
     </div>
-    <button type="button" class="btn secondary week-extra" onclick="copyPrevWeekTimetable()">複製上一週時間表</button>
-    <button type="button" class="btn secondary week-extra" onclick="exportWeekIcs()">匯出本週行事曆 (.ics)</button>
+    <div class="week-actions">
+      <button type="button" class="btn secondary week-extra" onclick="copyPrevWeekTimetable()">複製上一週</button>
+      <button type="button" class="btn secondary week-extra" onclick="exportWeekIcs()">匯出行事曆 (.ics)</button>
+    </div>
     <div class="schedule-tools">
       <input type="search" id="scheduleSearch" placeholder="搜尋學生或活動…" oninput="onScheduleSearch()" autocomplete="off" aria-label="搜尋時間表">
       <label><input type="checkbox" id="hideWeekendsToggle" onchange="setHideWeekends(this.checked)"> 隱藏週末</label>
@@ -3484,6 +3487,8 @@ function openStudentModal(id) {
   if (delWrap) delWrap.hidden = !(id && data.students.some(x => String(x.id) === String(id)));
   syncHospitalOptions();
   document.getElementById('studentModal').classList.add('show');
+  const studentContent = document.querySelector('#studentModal .modal-content');
+  if (studentContent) studentContent.scrollTop = 0;
 }
 function editStudent(id) { openStudentModal(id); }
 
@@ -3755,10 +3760,9 @@ function goToThisWeek() {
 
 function goToNow() {
   data.timetableWeekOffset = 0;
-  if (data.hideWeekends) {
-    const dow = new Date().getDay();
-    if (dow === 0 || dow === 6) data.hideWeekends = false;
-  }
+  // 唔好改用戶嘅「隱藏週末」設定：今日就算係週末，renderSchedule 都會照顯示今日嗰行。
+  const search = document.getElementById('scheduleSearch');
+  if (search) search.value = '';
   save();
   renderSchedule();
   const today = todayStr();
@@ -4494,6 +4498,8 @@ function openEventModal(preDate, preStart, maxDuration, editId) {
   updateDutyHint();
   syncHospitalOptions();
   document.getElementById('eventModal').classList.add('show');
+  const eventContent = document.querySelector('#eventModal .modal-content');
+  if (eventContent) eventContent.scrollTop = 0;
 }
 
 function detectConflicts(event, excludeId = null) {
@@ -4892,10 +4898,7 @@ function renderRulePanel(days) {
       dailyDup.forEach(x => {
         items.push(`<li><strong>${esc(x.student.name)}</strong>：${esc(formatDayLabel(dateFromStr(x.date)))} 出現 ${x.count} 次（一日只可 1 次）</li>`);
       });
-      const hints = [];
-      if (showMin) hints.push('每名學生每星期 Weekly Visit 最少 ' + weeklyVisitTarget() + ' 次，每次最少 15 分鐘（考試／Coaching 不計）');
-      if (showDay) hints.push('同一日最多一次');
-      body = '<p class="hint">規則：' + hints.join('，') + '。</p><ul class="rule-list">' + items.join('') + '</ul>';
+      body = '<ul class="rule-list">' + items.join('') + '</ul>';
     }
   }
   let dutyHtml = '';
@@ -4908,7 +4911,7 @@ function renderRulePanel(days) {
     }).join('') + '</ul>';
   }
   const ok = rulesOk && mismatches.length === 0;
-  const title = showRules ? '本週規則' : '與更表不符';
+  const title = showRules ? '本週提示' : '與更表不符';
   return `<div class="rule-panel ${ok ? 'ok' : 'warn'}">
     <h3>${title}</h3>
     ${body}

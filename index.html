@@ -768,6 +768,26 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 .now-btn:active { transform: scale(0.96); }
+.prev-followup-box {
+  background: #fff3e0;
+  border: 1.5px solid #fb8c00;
+  border-left: 6px solid #fb8c00;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 12px 0;
+  color: #4e342e;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+[data-theme="dark"] .prev-followup-box { background: #3a2a18; color: #ffe0b2; }
+.prev-followup-line {
+  display: block;
+  margin-top: 4px;
+  color: #e65100;
+  font-weight: 700;
+}
+[data-theme="dark"] .prev-followup-line { color: #ffb74d; }
 .modal {
   display: none;
   position: fixed;
@@ -1689,7 +1709,7 @@ select{width:100%;padding:11px;border:1.5px solid var(--border);border-radius:12
     <input type="number" id="eDuration" value="60" min="15" step="15" onchange="onEventTimeFieldChange('duration')" oninput="onEventTimeFieldChange('duration')">
     <p class="hint end-time-hint" id="eEndHint">結束時間會隨開始與時長更新，亦可直接改結束時間。</p>
     <div id="visitObserveWrap" hidden>
-      <p class="hint" id="visitPrevFollowUp" hidden></p>
+      <div class="prev-followup-box" id="visitPrevFollowUp" hidden></div>
       <label>今次睇咗啲乜（可多選）</label>
       <div class="choice-grid" id="visitObservedChoices"></div>
       <label for="eVisitFocus">觀察重點</label>
@@ -3921,6 +3941,7 @@ function renderSchedule() {
           const loc = eventLocation(e);
           // 副標題唔重複醫院／類型（地點放右上角、類型已在標題）：只留學生、病房、輪次、備註
           const subParts = [];
+          let prevFollowUpHtml = '';
           if (stu) subParts.push(stu.name);
           if (stu && stu.ward) subParts.push('病房 ' + stu.ward);
           if (e.meetingKind) subParts.push(e.meetingKind);
@@ -3929,7 +3950,7 @@ function renderSchedule() {
             const obs = visitObservationText(e);
             subParts.push(obs || '未填觀察');
             const prevVisit = previousVisitFollowUp(e.studentId, e.date, e.start, e.id);
-            if (prevVisit) subParts.push('上次跟進：' + prevVisit.visitFollowUp);
+            if (prevVisit) prevFollowUpHtml = `<small class="prev-followup-line">上次跟進：${esc(prevVisit.visitFollowUp)}</small>`;
           } else if (e.note) subParts.push((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note);
           html += `<div class="swipe-container" data-event-id="${e.id}" title="向左滑可刪除">
             <div class="timeline-item event-item${conflictClass}" style="border-left: 4px solid ${color};" onclick="openEventModal(null, null, null, '${e.id}')">
@@ -3939,7 +3960,7 @@ function renderSchedule() {
                   ${loc ? `<span class="event-location-badge">${esc(loc)}</span>` : ''}
                 </div>
                 <div style="color:${color}; font-weight:600;">${esc(e.typeLabel || e.type || '')}</div>
-                ${subParts.length ? `<small class="note-muted">${esc(subParts.join(' · '))}</small>` : ''}${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
+                ${subParts.length ? `<small class="note-muted">${esc(subParts.join(' · '))}</small>` : ''}${prevFollowUpHtml}${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
               </div>
             </div>
             <span class="swipe-hint" aria-hidden="true">‹</span>

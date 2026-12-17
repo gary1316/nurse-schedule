@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v57-modal-scroll-fix';
+const CACHE = 'nurse-schedule-v58-prev-followup-prominent';
 const ASSETS = [
   './',
   './index.html',

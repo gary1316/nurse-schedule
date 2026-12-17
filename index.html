@@ -788,6 +788,13 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   font-weight: 700;
 }
 [data-theme="dark"] .prev-followup-line { color: #ffb74d; }
+.unfilled-obs-line {
+  display: block;
+  margin-top: 4px;
+  color: #c62828;
+  font-weight: 700;
+}
+[data-theme="dark"] .unfilled-obs-line { color: #ef9a9a; }
 .modal {
   display: none;
   position: fixed;
@@ -3942,13 +3949,22 @@ function renderSchedule() {
           // 副標題唔重複醫院／類型（地點放右上角、類型已在標題）：只留學生、病房、輪次、備註
           const subParts = [];
           let prevFollowUpHtml = '';
+          let unfilledObsHtml = '';
           if (stu) subParts.push(stu.name);
           if (stu && stu.ward) subParts.push('病房 ' + stu.ward);
           if (e.meetingKind) subParts.push(e.meetingKind);
           if (eventCycleLabel(e)) subParts.push(eventCycleLabel(e));
           if (eventKind(e).type === 'visit') {
             const obs = visitObservationText(e);
-            subParts.push(obs || '未填觀察');
+            if (obs) subParts.push(obs);
+            else {
+              // 未到嘅訪視唔使提「未填觀察」整亂時間表；做完未填先紅色粗體提醒補填。
+              const today = todayStr();
+              const now = new Date();
+              const ended = e.date < today
+                || (e.date === today && e.start && timeToMinutes(end) <= now.getHours() * 60 + now.getMinutes());
+              if (ended) unfilledObsHtml = '<small class="unfilled-obs-line">⚠ 未填觀察，㩒入去補填</small>';
+            }
             const prevVisit = previousVisitFollowUp(e.studentId, e.date, e.start, e.id);
             if (prevVisit) prevFollowUpHtml = `<small class="prev-followup-line">上次跟進：${esc(prevVisit.visitFollowUp)}</small>`;
           } else if (e.note) subParts.push((eventKind(e).type === 'coaching' ? 'Coaching Record：' : '') + e.note);
@@ -3960,7 +3976,7 @@ function renderSchedule() {
                   ${loc ? `<span class="event-location-badge">${esc(loc)}</span>` : ''}
                 </div>
                 <div style="color:${color}; font-weight:600;">${esc(e.typeLabel || e.type || '')}</div>
-                ${subParts.length ? `<small class="note-muted">${esc(subParts.join(' · '))}</small>` : ''}${prevFollowUpHtml}${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
+                ${subParts.length ? `<small class="note-muted">${esc(subParts.join(' · '))}</small>` : ''}${unfilledObsHtml}${prevFollowUpHtml}${e.zoomUrl ? '<br><small><a href="' + esc(e.zoomUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">開啟 Zoom 連結</a></small>' : ''}${conflictNote}
               </div>
             </div>
             <span class="swipe-hint" aria-hidden="true">‹</span>

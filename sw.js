@@ -1,4 +1,4 @@
-const CACHE = 'nurse-schedule-v59-unfilled-obs-prominent';
+const CACHE = 'nurse-schedule-v60-unfilled-exam-result-prominent';
 const ASSETS = [
   './',
   './index.html',

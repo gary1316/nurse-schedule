@@ -3950,20 +3950,26 @@ function renderSchedule() {
           const subParts = [];
           let prevFollowUpHtml = '';
           let unfilledObsHtml = '';
+          // 未到嘅活動唔使提「未填」整亂時間表；做完未填先紅色粗體提醒補填。
+          const today = todayStr();
+          const now = new Date();
+          const ended = e.date < today
+            || (e.date === today && e.start && timeToMinutes(end) <= now.getHours() * 60 + now.getMinutes());
           if (stu) subParts.push(stu.name);
           if (stu && stu.ward) subParts.push('病房 ' + stu.ward);
           if (e.meetingKind) subParts.push(e.meetingKind);
-          if (eventCycleLabel(e)) subParts.push(eventCycleLabel(e));
+          if (eventCycleLabel(e)) {
+            // 考試未填結果唔混喺副標題：未考唔顯示，做完未填用下面紅色粗體一行提醒。
+            subParts.push(eventCycleLabel(e).replace(' · 未填結果', ''));
+          }
+          if (eventKind(e).type === 'exam' && !examResultOf(e) && ended) {
+            unfilledObsHtml = '<small class="unfilled-obs-line">⚠ 未填考試結果，㩒入去補填合格／不合格</small>';
+          }
           if (eventKind(e).type === 'visit') {
             const obs = visitObservationText(e);
             if (obs) subParts.push(obs);
-            else {
-              // 未到嘅訪視唔使提「未填觀察」整亂時間表；做完未填先紅色粗體提醒補填。
-              const today = todayStr();
-              const now = new Date();
-              const ended = e.date < today
-                || (e.date === today && e.start && timeToMinutes(end) <= now.getHours() * 60 + now.getMinutes());
-              if (ended) unfilledObsHtml = '<small class="unfilled-obs-line">⚠ 未填觀察，㩒入去補填</small>';
+            else if (ended) {
+              unfilledObsHtml = '<small class="unfilled-obs-line">⚠ 未填觀察，㩒入去補填</small>';
             }
             const prevVisit = previousVisitFollowUp(e.studentId, e.date, e.start, e.id);
             if (prevVisit) prevFollowUpHtml = `<small class="prev-followup-line">上次跟進：${esc(prevVisit.visitFollowUp)}</small>`;
